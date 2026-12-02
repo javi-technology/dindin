@@ -30,7 +30,10 @@ describe('responsável pela issue em andamento', () => {
   });
 
   it('deve incluir a atribuição no fluxo completo de tarefa', () => {
-    const fluxo = secao('### Fluxo Completo de Tarefa', '### Preparação de Branch');
+    const fluxo = secao(
+      '### Fluxo Completo de Tarefa',
+      '### Preparação de Branch',
+    );
 
     expect(fluxo).toMatch(/Status: In progress`?.*assignee/s);
   });
