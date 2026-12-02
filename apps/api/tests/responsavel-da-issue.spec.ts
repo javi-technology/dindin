@@ -22,7 +22,7 @@ describe('responsável pela issue em andamento', () => {
   it('deve atribuir a issue a quem a move para In progress', () => {
     const status = secao(
       '#### Status do card no GitHub Projects',
-      '### TDD Estrito',
+      '### Fluxo Completo de Tarefa',
     );
 
     expect(status).toMatch(/In progress.*assignee/s);
@@ -30,7 +30,7 @@ describe('responsável pela issue em andamento', () => {
   });
 
   it('deve incluir a atribuição no fluxo completo de tarefa', () => {
-    const fluxo = secao('### Fluxo Completo de Tarefa', '### Jev (TypeSafe)');
+    const fluxo = secao('### Fluxo Completo de Tarefa', '### Preparação de Branch');
 
     expect(fluxo).toMatch(/Status: In progress`?.*assignee/s);
   });

@@ -33,8 +33,20 @@ describe('fonte única das regras', () => {
       expect(conteudo('AGENTS.md')).not.toContain('.devin');
     });
 
-    it('deve manter a seção RTK', () => {
-      expect(conteudo('AGENTS.md')).toContain('## RTK');
+    // As regras genéricas de trabalho (idioma, TDD, formato de commit, RTK)
+    // vivem nas regras globais do agente e valem para todos os projetos
+    // (#610). Repeti-las aqui seria uma segunda verdade para manter em dia.
+    it.each([
+      '## Idioma',
+      '### TDD Estrito',
+      '### Padrão de Commits',
+      '## RTK',
+    ])('não deve repetir a regra genérica "%s"', (secao) => {
+      expect(conteudo('AGENTS.md')).not.toContain(secao);
+    });
+
+    it('deve apontar para as regras globais do agente', () => {
+      expect(conteudo('AGENTS.md')).toMatch(/regras globais do agente/i);
     });
   });
 
