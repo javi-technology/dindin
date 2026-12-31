@@ -34,6 +34,15 @@ const STATUS_LABELS: Record<SubscriptionStatus, string> = {
   canceled: 'Cancelada',
 };
 
+const PROVIDER_LABELS: Record<
+  NonNullable<AdminSubscriptionView['provider']>,
+  string
+> = {
+  manual: 'Manual',
+  apple: 'App Store',
+  google: 'Google Play',
+};
+
 /** Espelha `ADMIN_USERS_LIMIT` da API: acima disso a busca vem truncada. */
 export const ADMIN_USERS_LIMIT = 100;
 
@@ -112,7 +121,7 @@ export class AdminUsersComponent implements OnInit {
   }
 
   providerLabel(subscription: AdminSubscriptionView): string {
-    return subscription.provider === 'manual' ? 'Manual' : '—';
+    return subscription.provider ? PROVIDER_LABELS[subscription.provider] : '—';
   }
 
   isActive(subscription: AdminSubscriptionView): boolean {
