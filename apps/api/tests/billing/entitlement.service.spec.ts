@@ -428,3 +428,109 @@ describe('entitlement.service – assinatura de loja', () => {
     ).toBe('canceled');
   });
 });
+
+// Sem provedor não há quem garanta a vigência (issue #616): com a Stripe fora
+// do contrato, `provider !== 'manual'` passou a valer para `null`, e um doc
+// `active` sem provedor dava acesso permanente.
+describe('entitlement.service – sem provedor (fail-closed, #616)', () => {
+  const statuses = ['active', 'trialing', 'past_due'] as const;
+  const fins = [
+    ['sem data', null],
+    ['com período futuro', FUTURE],
+  ] as const;
+
+  describe.each(statuses)('status %s', (status) => {
+    it.each(fins)('deve negar acesso %s', (_label, currentPeriodEnd) => {
+      const doc = sub({ status, provider: null, currentPeriodEnd });
+
+      expect(isEntitled(doc, 'ai', false, NOW)).toBe(false);
+      expect(isEntitled(doc, 'projections', false, NOW)).toBe(false);
+      expect(listEntitlements(doc)).toEqual([]);
+    });
+
+    it.each(fins)(
+      'deve tratar como canceled %s',
+      (_label, currentPeriodEnd) => {
+        const doc = sub({ status, provider: null, currentPeriodEnd });
+
+        expect(effectiveStatus(doc, NOW)).toBe('canceled');
+        expect(resolveSubscription(doc).status).toBe('canceled');
+      },
+    );
+  });
+
+  it('deve manter o admin com acesso sem provedor', () => {
+    expect(
+      isEntitled(sub({ status: 'none', provider: null }), 'ai', true, NOW),
+    ).toBe(true);
+  });
+
+  it('deve manter none e canceled sem provedor como estão', () => {
+    expect(
+      resolveSubscription(sub({ status: 'none', provider: null })).status,
+    ).toBe('none');
+    expect(
+      resolveSubscription(sub({ status: 'canceled', provider: null })).status,
+    ).toBe('canceled');
+  });
+
+  describe('acesso que não muda', () => {
+    it.each(['apple', 'google'] as const)(
+      'deve liberar %s em past_due dentro da carência',
+      (provider) => {
+        const doc = sub({
+          status: 'past_due',
+          provider,
+          currentPeriodEnd: FUTURE,
+        });
+
+        expect(isEntitled(doc, 'ai', false, NOW)).toBe(true);
+        expect(effectiveStatus(doc, NOW)).toBe('past_due');
+        expect(resolveSubscription(doc)).toEqual(doc);
+      },
+    );
+
+    it.each(['apple', 'google'] as const)(
+      'deve manter %s vigente intacta na leitura',
+      (provider) => {
+        const doc = sub({
+          status: 'active',
+          provider,
+          currentPeriodEnd: '2999-01-01T00:00:00.000Z',
+        });
+
+        expect(resolveSubscription(doc)).toEqual(doc);
+        expect(listEntitlements(resolveSubscription(doc))).toEqual([
+          'ai',
+          'projections',
+        ]);
+      },
+    );
+
+    it('deve manter a concessão manual sem validade', () => {
+      const doc = sub({
+        status: 'active',
+        provider: 'manual',
+        currentPeriodEnd: null,
+      });
+
+      expect(isEntitled(doc, 'ai', false, NOW)).toBe(true);
+      expect(effectiveStatus(doc, NOW)).toBe('active');
+    });
+
+    it('deve manter o checkout abandonado da #173 como concessão manual vigente', () => {
+      const resolved = resolveSubscription({
+        ...NO_SUBSCRIPTION,
+        status: 'active',
+        plan: 'basic',
+        provider: 'stripe',
+        providerCustomerId: 'cus_1',
+        currentPeriodEnd: FUTURE,
+      });
+
+      expect(resolved.provider).toBe('manual');
+      expect(effectiveStatus(resolved, NOW)).toBe('active');
+      expect(isEntitled(resolved, 'ai', false, NOW)).toBe(true);
+    });
+  });
+});
