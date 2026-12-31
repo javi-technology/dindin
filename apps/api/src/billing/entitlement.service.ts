@@ -91,7 +91,8 @@ function contractFields(
 export function resolveSubscription(doc: StoredSubscription): UserSubscription {
   const fields = contractFields(doc);
   if (isKnownProvider(doc.provider)) {
-    return { ...fields, provider: doc.provider };
+    const subscription = { ...fields, provider: doc.provider };
+    return { ...subscription, status: effectiveStatusOf(subscription) };
   }
 
   const abandonedCheckout =
@@ -146,8 +147,22 @@ export function effectiveStatus(
     (subscription.provider === 'manual' && ended) ||
     (isStoreProvider(subscription.provider) &&
       (ended || subscription.currentPeriodEnd === null));
-  return expired &&
+  if (
+    expired &&
     (subscription.status === 'active' || subscription.status === 'trialing')
+  ) {
+    return 'canceled';
+  }
+  return effectiveStatusOf(subscription);
+}
+
+/**
+ * Sem provedor, ninguém garante a vigência (issue #616): status em vigor vale
+ * como `canceled`. Antes, `null` só aparecia com `status: 'none'`.
+ */
+function effectiveStatusOf(subscription: UserSubscription): SubscriptionStatus {
+  return subscription.provider === null &&
+    IN_FORCE.includes(subscription.status)
     ? 'canceled'
     : subscription.status;
 }
@@ -181,6 +196,8 @@ export function isEntitled(
 ): boolean {
   if (isAdmin) return true;
   if (!BASIC_PLAN_ENTITLEMENTS.includes(entitlement)) return false;
+  // Fail-closed (issue #616): sem provedor, nada garante a vigência.
+  if (subscription.provider === null) return false;
 
   const withinPeriod =
     subscription.currentPeriodEnd !== null &&
@@ -193,9 +210,8 @@ export function isEntitled(
       // nunca chegue (#405). Manual sem data não expira.
       if (isStoreProvider(subscription.provider)) return withinPeriod;
       return (
-        subscription.provider !== 'manual' ||
-        subscription.currentPeriodEnd === null ||
-        withinPeriod
+        subscription.provider === 'manual' &&
+        (subscription.currentPeriodEnd === null || withinPeriod)
       );
     case 'past_due':
       return withinPeriod;
