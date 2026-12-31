@@ -27,7 +27,9 @@ export interface AssetSimulationRequestEvent {
  * Recurso de assinante, como a simulação por carteira (issue #573). O
  * selo aparece **antes** do formulário: descobrir que o recurso é pago só
  * depois de preencher ticker, valor e horizonte é o que faz o usuário desistir.
- * Quem não assina é levado ao fluxo de assinatura, não apenas informado.
+ * Quem não assina vê onde assinar: pelo app DinDin, nas lojas (issue #616).
+ * Na tela de simulação o paywall da página substitui este, que recebe
+ * `showPaywall=false`.
  */
 @Component({
   selector: 'app-asset-simulation',
