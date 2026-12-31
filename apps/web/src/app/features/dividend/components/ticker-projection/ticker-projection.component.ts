@@ -6,7 +6,7 @@ import {
   formatDate,
 } from '../../../../shared/utils/format.util';
 import { DividendTrend } from '../../../../shared/utils/dividend-trend.util';
-import { ONDE_ASSINAR } from '../../../../shared/constants/assinatura';
+import { ONDE_ASSINAR } from '../../../../shared/constants/onde-assinar';
 
 /** Ativo com seu histórico de provento por cota e a tendência resultante. */
 export interface TickerCard {

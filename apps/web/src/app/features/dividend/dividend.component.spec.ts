@@ -8,7 +8,7 @@ import {
   MonthlyIncomeResponse,
 } from '../../core/services/dividend.service';
 import { WalletService } from '../../core/services/wallet.service';
-import { ONDE_ASSINAR } from '../../shared/constants/assinatura';
+import { ONDE_ASSINAR } from '../../shared/constants/onde-assinar';
 
 describe('DividendComponent', () => {
   let fixture: ComponentFixture<DividendComponent>;

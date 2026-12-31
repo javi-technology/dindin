@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { PaymentSchedule } from '../../../../shared/utils/payment-schedule.util';
 import { PaymentScheduleComponent } from './payment-schedule.component';
-import { ONDE_ASSINAR } from '../../../../shared/constants/assinatura';
+import { ONDE_ASSINAR } from '../../../../shared/constants/onde-assinar';
 
 // ---------------------------------------------------------------------------
 // Testes da agenda de pagamentos (issue #311)

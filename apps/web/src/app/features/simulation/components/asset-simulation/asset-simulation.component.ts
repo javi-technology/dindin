@@ -12,7 +12,7 @@ import type {
 import { SimulationResultComponent } from '../simulation-result/simulation-result.component';
 import { parseBrlNumber } from '../../../../shared/utils/format.util';
 import { LucideCalculator, LucideSparkles } from '@lucide/angular';
-import { ONDE_ASSINAR } from '../../../../shared/constants/assinatura';
+import { ONDE_ASSINAR } from '../../../../shared/constants/onde-assinar';
 
 export interface AssetSimulationRequestEvent {
   ticker: string;

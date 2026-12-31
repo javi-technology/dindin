@@ -27,7 +27,7 @@ import {
 } from './components/asset-simulation/asset-simulation.component';
 import { parseBrlNumber } from '../../shared/utils/format.util';
 import { LucideArrowLeft, LucideCalculator } from '@lucide/angular';
-import { ONDE_ASSINAR } from '../../shared/constants/assinatura';
+import { ONDE_ASSINAR } from '../../shared/constants/onde-assinar';
 
 /**
  * Tela de simulação de investimento (issue #396).

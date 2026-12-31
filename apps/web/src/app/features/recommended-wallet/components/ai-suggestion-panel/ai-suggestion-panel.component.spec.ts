@@ -6,7 +6,7 @@ import {
   ApplyRequest,
   GenerateRequest,
 } from './ai-suggestion-panel.component';
-import { ONDE_ASSINAR } from '../../../../shared/constants/assinatura';
+import { ONDE_ASSINAR } from '../../../../shared/constants/onde-assinar';
 
 // ---------------------------------------------------------------------------
 // Testes do painel de sugestão da IA (issue #310)

@@ -10,7 +10,7 @@ import {
   formatCurrency,
   formatDate,
 } from '../../../../shared/utils/format.util';
-import { ONDE_ASSINAR } from '../../../../shared/constants/assinatura';
+import { ONDE_ASSINAR } from '../../../../shared/constants/onde-assinar';
 
 /**
  * Agenda de pagamentos da tela de proventos (issue #311).

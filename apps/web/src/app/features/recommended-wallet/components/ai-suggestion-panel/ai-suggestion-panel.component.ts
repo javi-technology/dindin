@@ -17,7 +17,7 @@ import {
   parseBrlNumber,
 } from '../../../../shared/utils/format.util';
 import { LucideSparkles, LucideWallet } from '@lucide/angular';
-import { ONDE_ASSINAR } from '../../../../shared/constants/assinatura';
+import { ONDE_ASSINAR } from '../../../../shared/constants/onde-assinar';
 
 export interface GenerateRequest {
   /** `undefined` quando o usuário não informou aporte. */

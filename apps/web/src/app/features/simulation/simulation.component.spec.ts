@@ -9,7 +9,7 @@ import { signal } from '@angular/core';
 import { BillingService } from '../../core/services/billing.service';
 import { SimulationService } from '../../core/services/simulation.service';
 import { SimulationComponent } from './simulation.component';
-import { ONDE_ASSINAR } from '../../shared/constants/assinatura';
+import { ONDE_ASSINAR } from '../../shared/constants/onde-assinar';
 
 // ---------------------------------------------------------------------------
 // Testes da tela de simulação (issue #396)

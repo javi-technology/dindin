@@ -1,4 +1,4 @@
-import { ONDE_ASSINAR } from './assinatura';
+import { ONDE_ASSINAR } from './onde-assinar';
 
 // Sem a Stripe (issue #616), o web não vende assinatura: os paywalls dizem
 // onde ela é feita, com a mesma frase em todos.

@@ -5,7 +5,7 @@ import {
   AssetSimulationComponent,
   AssetSimulationRequestEvent,
 } from './asset-simulation.component';
-import { ONDE_ASSINAR } from '../../../../shared/constants/assinatura';
+import { ONDE_ASSINAR } from '../../../../shared/constants/onde-assinar';
 
 // ---------------------------------------------------------------------------
 // Testes da simulação por ativo (issue #397)
