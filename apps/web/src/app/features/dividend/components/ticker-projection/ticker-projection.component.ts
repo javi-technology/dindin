@@ -6,6 +6,7 @@ import {
   formatDate,
 } from '../../../../shared/utils/format.util';
 import { DividendTrend } from '../../../../shared/utils/dividend-trend.util';
+import { ONDE_ASSINAR } from '../../../../shared/constants/assinatura';
 
 /** Ativo com seu histórico de provento por cota e a tendência resultante. */
 export interface TickerCard {
@@ -29,6 +30,8 @@ export interface TickerCard {
   templateUrl: './ticker-projection.component.html',
 })
 export class TickerProjectionComponent {
+  /** Onde assinar, já que o web não vende assinatura (issue #616). */
+  readonly ondeAssinar = ONDE_ASSINAR;
   readonly cards = input<TickerCard[]>([]);
   /** Ativos omitidos pelo recorte gratuito (#262). */
   readonly hiddenCount = input(0);

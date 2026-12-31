@@ -12,6 +12,7 @@ import type {
 import { SimulationResultComponent } from '../simulation-result/simulation-result.component';
 import { parseBrlNumber } from '../../../../shared/utils/format.util';
 import { LucideCalculator, LucideSparkles } from '@lucide/angular';
+import { ONDE_ASSINAR } from '../../../../shared/constants/assinatura';
 
 export interface AssetSimulationRequestEvent {
   ticker: string;
@@ -36,6 +37,8 @@ export interface AssetSimulationRequestEvent {
   templateUrl: './asset-simulation.component.html',
 })
 export class AssetSimulationComponent {
+  /** Onde assinar, já que o web não vende assinatura (issue #616). */
+  readonly ondeAssinar = ONDE_ASSINAR;
   readonly hasAccess = input(false);
   readonly showPaywall = input(false);
   readonly loading = input(false);

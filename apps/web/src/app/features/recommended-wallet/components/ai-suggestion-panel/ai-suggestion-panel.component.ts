@@ -17,6 +17,7 @@ import {
   parseBrlNumber,
 } from '../../../../shared/utils/format.util';
 import { LucideSparkles, LucideWallet } from '@lucide/angular';
+import { ONDE_ASSINAR } from '../../../../shared/constants/assinatura';
 
 export interface GenerateRequest {
   /** `undefined` quando o usuário não informou aporte. */
@@ -44,6 +45,8 @@ export interface ApplyRequest {
   templateUrl: './ai-suggestion-panel.component.html',
 })
 export class AiSuggestionPanelComponent {
+  /** Onde assinar, já que o web não vende assinatura (issue #616). */
+  readonly ondeAssinar = ONDE_ASSINAR;
   readonly suggestion = input<AiSuggestion | null>(null);
   readonly loading = input(false);
   /** Falha vinda do pai (API). */

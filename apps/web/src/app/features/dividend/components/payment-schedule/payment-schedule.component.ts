@@ -10,6 +10,7 @@ import {
   formatCurrency,
   formatDate,
 } from '../../../../shared/utils/format.util';
+import { ONDE_ASSINAR } from '../../../../shared/constants/assinatura';
 
 /**
  * Agenda de pagamentos da tela de proventos (issue #311).
@@ -26,6 +27,8 @@ import {
   templateUrl: './payment-schedule.component.html',
 })
 export class PaymentScheduleComponent {
+  /** Onde assinar, já que o web não vende assinatura (issue #616). */
+  readonly ondeAssinar = ONDE_ASSINAR;
   readonly schedule = input.required<PaymentSchedule>();
   readonly hiddenDateCount = input(0);
   readonly hiddenWithoutDateCount = input(0);

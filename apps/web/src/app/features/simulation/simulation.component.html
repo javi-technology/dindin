@@ -27,6 +27,12 @@
             Assine para simular quanto um valor renderia de proventos na
             carteira sugerida ou em um ativo específico.
           </p>
+          <p
+            class="mt-2 text-sm text-text-secondary"
+            data-testid="paywall-onde-assinar"
+          >
+            {{ ondeAssinar }}
+          </p>
         </div>
       } @else if (!hasAccess()) {
         <!-- Assinatura ainda não carregada: nem paywall nem formulário. -->
