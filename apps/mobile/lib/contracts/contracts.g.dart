@@ -992,7 +992,6 @@ enum SubscriptionInterval {
 }
 
 enum SubscriptionProvider {
-  stripe('stripe'),
   manual('manual'),
   apple('apple'),
   google('google');
@@ -1012,51 +1011,6 @@ enum SubscriptionProvider {
   String toJson() => wire;
 }
 
-/// Último estado da assinatura Stripe recebido pelo webhook (#171).
-class StripeSubscriptionState {
-  const StripeSubscriptionState({
-    required this.status,
-    this.interval,
-    this.providerSubscriptionId,
-    this.currentPeriodEnd,
-    required this.cancelAtPeriodEnd,
-    required this.updatedAt,
-  });
-
-  factory StripeSubscriptionState.fromJson(Map<String, dynamic> json) =>
-      StripeSubscriptionState(
-        status: SubscriptionStatus.fromJson(json['status'] as String),
-        interval: json['interval'] == null
-            ? null
-            : SubscriptionInterval.fromJson(json['interval'] as String),
-        providerSubscriptionId: json['providerSubscriptionId'] == null
-            ? null
-            : json['providerSubscriptionId'] as String,
-        currentPeriodEnd: json['currentPeriodEnd'] == null
-            ? null
-            : json['currentPeriodEnd'] as String,
-        cancelAtPeriodEnd: json['cancelAtPeriodEnd'] as bool,
-        updatedAt: json['updatedAt'] as String,
-      );
-
-  final SubscriptionStatus status;
-  final SubscriptionInterval? interval;
-  final String? providerSubscriptionId;
-  final String? currentPeriodEnd;
-  final bool cancelAtPeriodEnd;
-  final String updatedAt;
-
-  Map<String, dynamic> toJson() => {
-    'status': status.toJson(),
-    'interval': interval?.toJson(),
-    if (providerSubscriptionId != null)
-      'providerSubscriptionId': providerSubscriptionId,
-    'currentPeriodEnd': currentPeriodEnd,
-    'cancelAtPeriodEnd': cancelAtPeriodEnd,
-    'updatedAt': updatedAt,
-  };
-}
-
 /// Documento `users/{uid}/billing/subscription`. Ausência equivale a `status: 'none'`.
 class UserSubscription {
   const UserSubscription({
@@ -1064,13 +1018,11 @@ class UserSubscription {
     this.plan,
     this.interval,
     this.provider,
-    this.providerCustomerId,
     this.providerSubscriptionId,
     this.providerEventCreated,
     this.currentPeriodEnd,
     required this.cancelAtPeriodEnd,
     required this.updatedAt,
-    this.stripe,
   });
 
   factory UserSubscription.fromJson(Map<String, dynamic> json) =>
@@ -1085,9 +1037,6 @@ class UserSubscription {
         provider: json['provider'] == null
             ? null
             : SubscriptionProvider.fromJson(json['provider'] as String),
-        providerCustomerId: json['providerCustomerId'] == null
-            ? null
-            : json['providerCustomerId'] as String,
         providerSubscriptionId: json['providerSubscriptionId'] == null
             ? null
             : json['providerSubscriptionId'] as String,
@@ -1099,35 +1048,25 @@ class UserSubscription {
             : json['currentPeriodEnd'] as String,
         cancelAtPeriodEnd: json['cancelAtPeriodEnd'] as bool,
         updatedAt: json['updatedAt'] as String,
-        stripe: json['stripe'] == null
-            ? null
-            : StripeSubscriptionState.fromJson(
-                json['stripe'] as Map<String, dynamic>,
-              ),
       );
 
   final SubscriptionStatus status;
   final SubscriptionPlan? plan;
   final SubscriptionInterval? interval;
   final SubscriptionProvider? provider;
-  final String? providerCustomerId;
   final String? providerSubscriptionId;
 
-  /// `event.created` do último evento aplicado — protege contra webhooks fora de ordem.
+  /// `event.created` do último evento aplicado — protege contra notificações das lojas fora de ordem, em segundos.
   final int? providerEventCreated;
   final String? currentPeriodEnd;
   final bool cancelAtPeriodEnd;
   final String updatedAt;
-
-  /// Ausente em docs anteriores à #171.
-  final StripeSubscriptionState? stripe;
 
   Map<String, dynamic> toJson() => {
     'status': status.toJson(),
     'plan': plan?.toJson(),
     'interval': interval?.toJson(),
     'provider': provider?.toJson(),
-    if (providerCustomerId != null) 'providerCustomerId': providerCustomerId,
     if (providerSubscriptionId != null)
       'providerSubscriptionId': providerSubscriptionId,
     if (providerEventCreated != null)
@@ -1135,7 +1074,6 @@ class UserSubscription {
     'currentPeriodEnd': currentPeriodEnd,
     'cancelAtPeriodEnd': cancelAtPeriodEnd,
     'updatedAt': updatedAt,
-    if (stripe != null) 'stripe': stripe?.toJson(),
   };
 }
 
@@ -1349,7 +1287,7 @@ class SetupResponse {
   };
 }
 
-/// Pública + provedor (#150) + status da Stripe guardada (#171).
+/// Pública + provedor (#150).
 class AdminSubscriptionView {
   const AdminSubscriptionView({
     required this.status,
@@ -1358,7 +1296,6 @@ class AdminSubscriptionView {
     this.currentPeriodEnd,
     required this.cancelAtPeriodEnd,
     this.provider,
-    this.stripeStatus,
   });
 
   factory AdminSubscriptionView.fromJson(Map<String, dynamic> json) =>
@@ -1377,9 +1314,6 @@ class AdminSubscriptionView {
         provider: json['provider'] == null
             ? null
             : SubscriptionProvider.fromJson(json['provider'] as String),
-        stripeStatus: json['stripeStatus'] == null
-            ? null
-            : SubscriptionStatus.fromJson(json['stripeStatus'] as String),
       );
 
   final SubscriptionStatus status;
@@ -1388,7 +1322,6 @@ class AdminSubscriptionView {
   final String? currentPeriodEnd;
   final bool cancelAtPeriodEnd;
   final SubscriptionProvider? provider;
-  final SubscriptionStatus? stripeStatus;
 
   Map<String, dynamic> toJson() => {
     'status': status.toJson(),
@@ -1397,7 +1330,6 @@ class AdminSubscriptionView {
     'currentPeriodEnd': currentPeriodEnd,
     'cancelAtPeriodEnd': cancelAtPeriodEnd,
     'provider': provider?.toJson(),
-    'stripeStatus': stripeStatus?.toJson(),
   };
 }
 
@@ -1456,45 +1388,6 @@ class GrantSubscriptionRequest {
     'plan': plan.toJson(),
     'currentPeriodEnd': currentPeriodEnd,
   };
-}
-
-class CheckoutSessionRequest {
-  const CheckoutSessionRequest({this.interval});
-
-  factory CheckoutSessionRequest.fromJson(Map<String, dynamic> json) =>
-      CheckoutSessionRequest(
-        interval: json['interval'] == null
-            ? null
-            : SubscriptionInterval.fromJson(json['interval'] as String),
-      );
-
-  final SubscriptionInterval? interval;
-
-  Map<String, dynamic> toJson() => {
-    if (interval != null) 'interval': interval?.toJson(),
-  };
-}
-
-class CheckoutSessionResponse {
-  const CheckoutSessionResponse({required this.url});
-
-  factory CheckoutSessionResponse.fromJson(Map<String, dynamic> json) =>
-      CheckoutSessionResponse(url: json['url'] as String);
-
-  final String url;
-
-  Map<String, dynamic> toJson() => {'url': url};
-}
-
-class PortalSessionResponse {
-  const PortalSessionResponse({required this.url});
-
-  factory PortalSessionResponse.fromJson(Map<String, dynamic> json) =>
-      PortalSessionResponse(url: json['url'] as String);
-
-  final String url;
-
-  Map<String, dynamic> toJson() => {'url': url};
 }
 
 class CreateAssetRequest {

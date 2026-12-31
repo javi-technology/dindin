@@ -8,6 +8,7 @@ import {
   MonthlyIncomeResponse,
 } from '../../core/services/dividend.service';
 import { WalletService } from '../../core/services/wallet.service';
+import { ONDE_ASSINAR } from '../../shared/constants/onde-assinar';
 
 describe('DividendComponent', () => {
   let fixture: ComponentFixture<DividendComponent>;
@@ -816,7 +817,9 @@ describe('DividendComponent', () => {
 
       expect(paywall).not.toBeNull();
       expect(paywall?.textContent).toContain('2');
-      expect(el('[data-testid="projections-paywall-cta"]')).not.toBeNull();
+      // Sem página de assinatura (issue #616), o aviso não tem link.
+      expect(el('[data-testid="projections-paywall-cta"]')).toBeNull();
+      expect(paywall?.textContent).toContain(ONDE_ASSINAR);
     });
 
     it('deve avisar quantas datas estão bloqueadas na agenda', async () => {
@@ -826,7 +829,7 @@ describe('DividendComponent', () => {
 
       expect(paywall).not.toBeNull();
       expect(paywall?.textContent).toContain('1');
-      expect(el('[data-testid="schedule-paywall-cta"]')).not.toBeNull();
+      expect(el('[data-testid="schedule-paywall-cta"]')).toBeNull();
     });
 
     it('deve montar a agenda a partir dos itens liberados', async () => {

@@ -44,18 +44,10 @@ Siga os passos abaixo para configurar o ambiente de desenvolvimento local:
 
    ```bash
    firebase functions:secrets:set OPENROUTER_API_KEY
-   firebase functions:secrets:set STRIPE_SECRET_KEY
-   firebase functions:secrets:set STRIPE_WEBHOOK_SECRET
    ```
 
 4. **Configurar o Ambiente Local**
-   Crie um arquivo `.env` em `apps/api/` (ou use o arquivo de ambiente de projeto) para configurar chaves de teste da Stripe e URLs base:
-
-   ```env
-   STRIPE_PRICE_BASIC_MONTHLY=price_...
-   STRIPE_PRICE_BASIC_YEARLY=price_...
-   APP_BASE_URL=http://localhost:5173
-   ```
+   Crie um arquivo `.env` em `apps/api/` a partir de `apps/api/.env.example`.
 
 5. **Executar o Projeto**
    - Para rodar os emuladores (Firebase, Firestore, etc.): `npm run emulators`
@@ -118,13 +110,13 @@ Os recursos avançados de IA (sugestão mensal da carteira recomendada, chat com
 
 ### Modelo de Negócio
 
-A assinatura é gerenciada via **Stripe** e os dados são armazenados em `users/{uid}/billing/subscription` (tipo `UserSubscription`).
+A cobrança está desligada (issue #594): o DinDin é gratuito e todo usuário recebe todos os recursos. Com ela ligada, a assinatura vem das lojas (App Store e Google Play) ou de concessão manual do admin, e os dados ficam em `users/{uid}/billing/subscription` (tipo `UserSubscription`). A cobrança pela Stripe saiu do DinDin na issue #616; documento gravado por ela é lido como assinatura encerrada.
 
 | Campo               | Descrição                                              |
 | ------------------- | ------------------------------------------------------ |
 | `status`            | `none`, `trialing`, `active`, `past_due` ou `canceled` |
 | `plan` / `interval` | `basic` e `month`/`year`                               |
-| `provider`          | `stripe`, `manual` ou `null`                           |
+| `provider`          | `manual`, `apple`, `google` ou `null`                  |
 
 ### Regras de Acesso (Gate de Recursos)
 
@@ -135,8 +127,8 @@ O direito ao recurso **`ai`** é concedido automaticamente se:
 3. O usuário for um administrador do sistema (bypass).
 
 O middleware `requireEntitlement('ai')` protege as rotas sensíveis, retornando `403 Forbidden` caso o usuário não cumpra os requisitos.
-| `providerCustomerId` / `providerSubscriptionId` | Ids no provedor (nunca expostos na API) |
-| `providerEventCreated` | `event.created` do último webhook aplicado (ordenação) |
+| `providerSubscriptionId` | Id da compra na loja (nunca exposto na API) |
+| `providerEventCreated` | Momento, em segundos, da última notificação da loja aplicada (ordenação) |
 | `currentPeriodEnd` | Fim do período pago (ISO) — define a carência de `past_due` |
 | `cancelAtPeriodEnd` | Cancelamento agendado para o fim do período |
 
@@ -171,93 +163,6 @@ sozinho, habilite a política de TTL uma vez por projeto:
 gcloud firestore fields ttls update expiresAt \
   --collection-group=aiSuggestionUsage --enable-ttl --project=dindin-4e720
 ```
-
-### Stripe
-
-O provedor de pagamento é a Stripe (Checkout + Customer Portal + webhooks).
-
-#### Configuração no painel da Stripe
-
-1. Crie o produto **DinDin Básico** com dois preços recorrentes:
-   - `brl 1000` por **mês** (R$ 10,00/mês)
-   - `brl 10000` por **ano** (R$ 100,00/ano)
-2. Em **Configurações → Portal do cliente**, habilite:
-   - Cancelar assinatura (no fim do período)
-   - Atualizar método de pagamento
-   - Trocar entre plano mensal e anual
-   - Histórico de faturas
-3. Em **Desenvolvedores → Webhooks**, crie o endpoint
-   `https://<região>-<projeto>.cloudfunctions.net/api/api/billing/webhook`
-   (ou via Hosting: `https://dindin-4e720.web.app/api/billing/webhook`) com os
-   eventos:
-   - `checkout.session.completed`
-   - `checkout.session.expired`
-   - `customer.subscription.created`
-   - `customer.subscription.updated`
-   - `customer.subscription.deleted`
-   - `invoice.paid`
-   - `invoice.payment_failed`
-
-#### Secrets e variáveis
-
-Secrets (nunca versionadas):
-
-```bash
-firebase functions:secrets:set STRIPE_SECRET_KEY
-firebase functions:secrets:set STRIPE_WEBHOOK_SECRET
-```
-
-Configuração não secreta — o Functions v2 carrega arquivos `.env` do diretório
-`apps/api` no deploy (`apps/api/.env` para todos os projetos ou
-`apps/api/.env.<projectId>` por projeto; esses arquivos já estão no
-`.gitignore`):
-
-```bash
-# apps/api/.env
-STRIPE_PRICE_BASIC_MONTHLY=price_...
-STRIPE_PRICE_BASIC_YEARLY=price_...
-APP_BASE_URL=https://dindin-4e720.web.app   # opcional; sem ela usa esse domínio padrão
-```
-
-#### Desenvolvimento local
-
-Com os emuladores rodando (`npm run emulators`), encaminhe os eventos da Stripe
-para o Functions emulator (a function se chama `api` e a rota Express é
-`/api/billing/webhook`):
-
-```bash
-stripe listen --forward-to http://127.0.0.1:5001/dindin-4e720/us-central1/api/api/billing/webhook
-```
-
-O `stripe listen` imprime um `whsec_...` — configure-o como
-`STRIPE_WEBHOOK_SECRET` local. Também é possível usar o Hosting emulator
-(`http://localhost:5002/api/billing/webhook`), que reescreve `/api/**` para a
-function `api`.
-
-#### Endpoints
-
-| Método | Rota                            | Descrição                                                                                                                                                                                                                                                                                  |
-| ------ | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `POST` | `/api/billing/checkout-session` | Cria sessão de Checkout (`{ interval: 'month'\|'year' }`, trial de 7 dias). Reutiliza a sessão pendente do mesmo intervalo (mesma `url`). `409 ALREADY_SUBSCRIBED` se já ativa/trialing/past_due; `409 CHECKOUT_IN_PROGRESS` se a sessão pendente de outro intervalo não pôde ser expirada |
-| `POST` | `/api/billing/portal-session`   | Cria sessão do Customer Portal. `404 NO_CUSTOMER` sem customer; `429 RATE_LIMITED` (com `Retry-After`) acima de 5 sessões por minuto por usuário                                                                                                                                           |
-| `POST` | `/api/billing/webhook`          | Webhook da Stripe (fora do `authMiddleware`, assinatura validada). `400` assinatura inválida; idempotência via `billingEvents/{eventId}`                                                                                                                                                   |
-
-#### Reserva de checkout por usuário
-
-Para evitar assinaturas duplicadas e criação ilimitada de objetos na Stripe, o
-backend mantém no doc `users/{uid}/billing/subscription` campos internos (nunca
-expostos em `GET /api/me`):
-
-- `pendingCheckout: { sessionId, url, expiresAt, interval }` — gravado numa
-  transação ao criar a Checkout Session. Enquanto não expirar (`expires_at` da
-  sessão, 24h), novas chamadas do mesmo intervalo devolvem a mesma `url`; ao
-  trocar de intervalo a sessão anterior é expirada na Stripe antes de criar a
-  nova (se ela já estava expirada na Stripe, segue normalmente). A criação usa
-  `idempotencyKey` única por requisição, estável nas reexecuções da transação.
-  É removido pelos eventos `checkout.session.completed` e
-  `checkout.session.expired` (somente se ainda for a mesma sessão).
-- `portalRateLimit: { windowStart, count }` — janela fixa de 1 minuto para
-  `portal-session`.
 
 ## Migração de dados legados
 

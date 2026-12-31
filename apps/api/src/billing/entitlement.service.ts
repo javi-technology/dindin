@@ -3,7 +3,6 @@ import { isBillingEnabled } from './billing-mode';
 import {
   Entitlement,
   PublicSubscription,
-  StripeSubscriptionState,
   SubscriptionStatus,
   UserSubscription,
 } from 'dindin-shared-types';
@@ -22,83 +21,95 @@ export function subscriptionDoc(uid: string) {
   return subscriptionDocument(uid);
 }
 
+/**
+ * Documento como está gravado no Firestore. Os gravados pela cobrança que saiu
+ * do DinDin na issue #616 trazem um provedor fora do contrato, o id do
+ * cliente nele e campos que a API não lê mais.
+ */
+export type StoredSubscription = Omit<UserSubscription, 'provider'> & {
+  provider: string | null;
+  providerCustomerId?: string;
+};
+
 export async function getSubscription(uid: string): Promise<UserSubscription> {
   const snapshot = await subscriptionDoc(uid).get();
   if (!snapshot.exists) return NO_SUBSCRIPTION;
   return resolveSubscription({
     ...NO_SUBSCRIPTION,
-    ...(snapshot.data() as Partial<UserSubscription>),
+    ...(snapshot.data() as Partial<StoredSubscription>),
   });
 }
 
-/** Extrai do estado principal a parte que pertence à assinatura Stripe. */
-export function toStripeState(
-  subscription: UserSubscription,
-): StripeSubscriptionState {
+const IN_FORCE: SubscriptionStatus[] = ['active', 'trialing', 'past_due'];
+
+const PROVIDERS: NonNullable<UserSubscription['provider']>[] = [
+  'manual',
+  'apple',
+  'google',
+];
+
+function isKnownProvider(
+  provider: StoredSubscription['provider'],
+): provider is UserSubscription['provider'] {
+  return (
+    provider === null ||
+    PROVIDERS.includes(provider as NonNullable<UserSubscription['provider']>)
+  );
+}
+
+/** Só os campos do contrato: o que a API não lê mais fica no documento. */
+function contractFields(
+  doc: StoredSubscription,
+): Omit<UserSubscription, 'provider'> {
   return {
-    status: subscription.status,
-    interval: subscription.interval,
-    ...(subscription.providerSubscriptionId
-      ? { providerSubscriptionId: subscription.providerSubscriptionId }
+    status: doc.status,
+    plan: doc.plan,
+    interval: doc.interval,
+    ...(doc.providerSubscriptionId
+      ? { providerSubscriptionId: doc.providerSubscriptionId }
       : {}),
-    currentPeriodEnd: subscription.currentPeriodEnd,
-    cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
-    updatedAt: subscription.updatedAt,
+    ...(typeof doc.providerEventCreated === 'number'
+      ? { providerEventCreated: doc.providerEventCreated }
+      : {}),
+    currentPeriodEnd: doc.currentPeriodEnd,
+    cancelAtPeriodEnd: doc.cancelAtPeriodEnd,
+    updatedAt: doc.updatedAt,
   };
 }
 
 /**
- * Antes da #173, abrir o checkout gravava `provider: 'stripe'` sobre uma
- * concessão manual. Uma assinatura Stripe real sempre tem
- * `providerSubscriptionId` (gravado pelo webhook); sem ele, um doc
- * `active`/`trialing` é a concessão manual original.
+ * Lê o documento gravado como assinatura do contrato.
+ *
+ * A cobrança pelo site saiu do DinDin (issue #616), sem assinante ativo: o
+ * documento com o provedor dela, que o contrato não tem mais, vale como
+ * assinatura encerrada e sem provedor, e o estado dela guardado sob uma
+ * concessão manual (#171) é ignorado. A exceção é o checkout abandonado de
+ * antes da #173, que gravava esse provedor sobre uma concessão manual: sem
+ * `providerSubscriptionId`, que só a confirmação do pagamento gravava, o doc
+ * `active`/`trialing` com cliente é a concessão manual original.
  */
-export function repairAbandonedCheckout(
-  subscription: UserSubscription,
-): UserSubscription {
-  const abandoned =
-    subscription.provider === 'stripe' &&
-    !!subscription.providerCustomerId &&
-    !subscription.providerSubscriptionId &&
-    (subscription.status === 'active' || subscription.status === 'trialing');
-  return abandoned ? { ...subscription, provider: 'manual' } : subscription;
-}
-
-const STRIPE_IN_FORCE: SubscriptionStatus[] = [
-  'active',
-  'trialing',
-  'past_due',
-];
-
-/**
- * Estado efetivo do documento (#171): quando a concessão manual não está mais
- * vigente (expirada ou revogada) e a Stripe guardada segue ativa, trialing ou
- * past_due, vale a Stripe — sem depender de um novo evento do webhook.
- */
-export function resolveSubscription(
-  doc: UserSubscription,
-  now: Date = new Date(),
-): UserSubscription {
-  const subscription = repairAbandonedCheckout(doc);
-  const { stripe } = subscription;
-  if (
-    subscription.provider !== 'manual' ||
-    !stripe ||
-    !STRIPE_IN_FORCE.includes(stripe.status) ||
-    isEntitled(subscription, 'ai', false, now)
-  ) {
-    return subscription;
+export function resolveSubscription(doc: StoredSubscription): UserSubscription {
+  const fields = contractFields(doc);
+  if (isKnownProvider(doc.provider)) {
+    const subscription = { ...fields, provider: doc.provider };
+    return { ...subscription, status: effectiveStatusOf(subscription) };
   }
+
+  const abandonedCheckout =
+    !!doc.providerCustomerId &&
+    !doc.providerSubscriptionId &&
+    (doc.status === 'active' || doc.status === 'trialing');
+  if (abandonedCheckout) return { ...fields, provider: 'manual' };
+
+  const {
+    providerSubscriptionId: _id,
+    providerEventCreated: _created,
+    ...rest
+  } = fields;
   return {
-    ...subscription,
-    status: stripe.status,
-    plan: 'basic',
-    interval: stripe.interval,
-    provider: 'stripe',
-    providerSubscriptionId:
-      stripe.providerSubscriptionId ?? subscription.providerSubscriptionId,
-    currentPeriodEnd: stripe.currentPeriodEnd,
-    cancelAtPeriodEnd: stripe.cancelAtPeriodEnd,
+    ...rest,
+    status: IN_FORCE.includes(rest.status) ? 'canceled' : rest.status,
+    provider: null,
   };
 }
 
@@ -114,8 +125,13 @@ export function toPublicSubscription(
   };
 }
 
+/** Assinatura vigente: a compra nas lojas não abre uma segunda por cima. */
+export function isInForce(subscription: UserSubscription): boolean {
+  return IN_FORCE.includes(effectiveStatus(subscription));
+}
+
 /**
- * Status considerado pelo checkout e pelo `GET /api/me`: concessão `manual`
+ * Status considerado pela compra nas lojas e pelo `GET /api/me`: concessão `manual`
  * expirada equivale a `canceled` (o documento continua `active`).
  */
 export function effectiveStatus(
@@ -131,8 +147,22 @@ export function effectiveStatus(
     (subscription.provider === 'manual' && ended) ||
     (isStoreProvider(subscription.provider) &&
       (ended || subscription.currentPeriodEnd === null));
-  return expired &&
+  if (
+    expired &&
     (subscription.status === 'active' || subscription.status === 'trialing')
+  ) {
+    return 'canceled';
+  }
+  return effectiveStatusOf(subscription);
+}
+
+/**
+ * Sem provedor, ninguém garante a vigência (issue #616): status em vigor vale
+ * como `canceled`. Antes, `null` só aparecia com `status: 'none'`.
+ */
+function effectiveStatusOf(subscription: UserSubscription): SubscriptionStatus {
+  return subscription.provider === null &&
+    IN_FORCE.includes(subscription.status)
     ? 'canceled'
     : subscription.status;
 }
@@ -153,8 +183,8 @@ const BASIC_PLAN_ENTITLEMENTS: Entitlement[] = ['ai', 'projections'];
  * até `currentPeriodEnd`), ou o usuário é admin. Concessões `manual` expiram
  * em `currentPeriodEnd` (`null` = sem validade).
  *
- * Responde também "a concessão ainda vale?" ao `resolveSubscription`, ao
- * webhook da Stripe e à concessão do admin, e por isso **não** considera a
+ * Responde também "a concessão ainda vale?" à compra nas lojas e à
+ * concessão do admin, e por isso **não** considera a
  * cobrança desligada (#594): quem libera o acesso gratuito é
  * [hasEntitlement] e [listEntitlements].
  */
@@ -166,6 +196,8 @@ export function isEntitled(
 ): boolean {
   if (isAdmin) return true;
   if (!BASIC_PLAN_ENTITLEMENTS.includes(entitlement)) return false;
+  // Fail-closed (issue #616): sem provedor, nada garante a vigência.
+  if (subscription.provider === null) return false;
 
   const withinPeriod =
     subscription.currentPeriodEnd !== null &&
@@ -178,9 +210,8 @@ export function isEntitled(
       // nunca chegue (#405). Manual sem data não expira.
       if (isStoreProvider(subscription.provider)) return withinPeriod;
       return (
-        subscription.provider !== 'manual' ||
-        subscription.currentPeriodEnd === null ||
-        withinPeriod
+        subscription.provider === 'manual' &&
+        (subscription.currentPeriodEnd === null || withinPeriod)
       );
     case 'past_due':
       return withinPeriod;

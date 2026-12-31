@@ -47,6 +47,8 @@ x-incompatible-changes:
 
   - 'issue #573: GET /api/simulations/wallets e POST /api/simulations/wallet passam a exigir assinatura (entitlement projections) e respondem 403 SUBSCRIPTION_REQUIRED a quem não assina. O app anterior a esta mudança mostra erro na simulação geral, em vez do paywall, até atualizar; a versão mínima do app (APP_MIN_VERSION) não sobe.'
 
+  - 'issue #616: a cobrança pela Stripe sai do DinDin (sem assinante ativo, com a cobrança desligada desde a #594). Saem as rotas POST /api/billing/webhook, POST /api/billing/checkout-session e POST /api/billing/portal-session, o valor stripe do enum SubscriptionProvider e o campo stripeStatus de AdminSubscriptionView (resposta de GET /api/admin/users e das rotas de concessão). Só o web usava essas rotas e o painel de admin; o app não as chama nem lê provider ou stripeStatus, então a versão mínima do app (APP_MIN_VERSION) não sobe.'
+
 servers:
   - url: https://dindin-4e720.web.app
     description: Produção
@@ -496,23 +498,7 @@ components:
 
     SubscriptionProvider:
       type: string
-      enum: [stripe, manual, apple, google]
-
-    StripeSubscriptionState:
-      type: object
-      description: 'Último estado da assinatura Stripe recebido pelo webhook (#171).'
-      required:
-        [status, interval, currentPeriodEnd, cancelAtPeriodEnd, updatedAt]
-      properties:
-        status: { $ref: '#/components/schemas/SubscriptionStatus' }
-        interval:
-          oneOf:
-            - $ref: '#/components/schemas/SubscriptionInterval'
-            - type: 'null'
-        providerSubscriptionId: { type: string }
-        currentPeriodEnd: { type: [string, 'null'], format: date-time }
-        cancelAtPeriodEnd: { type: boolean }
-        updatedAt: { type: string, format: date-time }
+      enum: [manual, apple, google]
 
     UserSubscription:
       type: object
@@ -541,17 +527,13 @@ components:
           oneOf:
             - $ref: '#/components/schemas/SubscriptionProvider'
             - type: 'null'
-        providerCustomerId: { type: string }
         providerSubscriptionId: { type: string }
         providerEventCreated:
           type: integer
-          description: '`event.created` do último evento aplicado — protege contra webhooks fora de ordem.'
+          description: '`event.created` do último evento aplicado — protege contra notificações das lojas fora de ordem, em segundos.'
         currentPeriodEnd: { type: [string, 'null'], format: date-time }
         cancelAtPeriodEnd: { type: boolean }
         updatedAt: { type: string, format: date-time }
-        stripe:
-          allOf: [{ $ref: '#/components/schemas/StripeSubscriptionState' }]
-          description: 'Ausente em docs anteriores à #171.'
 
     StorePurchaseRequest:
       type: object
@@ -634,17 +616,9 @@ components:
 
     AdminSubscriptionView:
       type: object
-      description: 'Pública + provedor (#150) + status da Stripe guardada (#171).'
+      description: 'Pública + provedor (#150).'
       required:
-        [
-          status,
-          plan,
-          interval,
-          currentPeriodEnd,
-          cancelAtPeriodEnd,
-          provider,
-          stripeStatus,
-        ]
+        [status, plan, interval, currentPeriodEnd, cancelAtPeriodEnd, provider]
       properties:
         status: { $ref: '#/components/schemas/SubscriptionStatus' }
         plan:
@@ -660,10 +634,6 @@ components:
         provider:
           oneOf:
             - $ref: '#/components/schemas/SubscriptionProvider'
-            - type: 'null'
-        stripeStatus:
-          oneOf:
-            - $ref: '#/components/schemas/SubscriptionStatus'
             - type: 'null'
 
     AdminUser:
@@ -685,23 +655,6 @@ components:
       properties:
         plan: { $ref: '#/components/schemas/SubscriptionPlan' }
         currentPeriodEnd: { type: [string, 'null'], format: date-time }
-
-    CheckoutSessionRequest:
-      type: object
-      properties:
-        interval: { $ref: '#/components/schemas/SubscriptionInterval' }
-
-    CheckoutSessionResponse:
-      type: object
-      required: [url]
-      properties:
-        url: { type: string }
-
-    PortalSessionResponse:
-      type: object
-      required: [url]
-      properties:
-        url: { type: string }
 
     # -----------------------------------------------------------------------
     # Catálogo de ativos
@@ -1319,56 +1272,6 @@ paths:
         '204': { $ref: '#/components/responses/NoContent' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
-  /api/billing/webhook:
-    post:
-      summary: Webhook da Stripe
-      operationId: stripeWebhook
-      security: []
-      responses:
-        '200':
-          description: Evento recebido (`duplicate` quando já havia sido processado)
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [received]
-                properties:
-                  received: { type: boolean }
-                  duplicate: { type: boolean }
-        '400': { $ref: '#/components/responses/BadRequest' }
-
-  /api/billing/checkout-session:
-    post:
-      summary: Abre a sessão de checkout da assinatura
-      operationId: createCheckoutSession
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/CheckoutSessionRequest' }
-      responses:
-        '200':
-          description: URL do checkout
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/CheckoutSessionResponse' }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '409': { $ref: '#/components/responses/Conflict' }
-
-  /api/billing/portal-session:
-    post:
-      summary: Abre o portal de gestão da assinatura
-      operationId: createPortalSession
-      responses:
-        '200':
-          description: URL do portal
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/PortalSessionResponse' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '404': { $ref: '#/components/responses/NotFound' }
-
   /api/billing/store/purchase:
     post:
       summary: Valida a compra na loja e concede a assinatura (também restaura)
@@ -1521,7 +1424,6 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
     delete:
       summary: Revoga a concessão manual (admin)
       operationId: adminRevokeSubscription
@@ -1533,7 +1435,6 @@ paths:
               schema: { $ref: '#/components/schemas/AdminUser' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
 
   /api/quotes/dividend-history:
     get:

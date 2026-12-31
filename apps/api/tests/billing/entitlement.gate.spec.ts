@@ -1,5 +1,8 @@
 import request from 'supertest';
-import { StripeSubscriptionState, UserSubscription } from 'dindin-shared-types';
+import type { StoredSubscription } from '../../src/billing/entitlement.service';
+
+/** Docs gravados antes da #616 trazem campos que a API não lê mais. */
+type StoredDoc = Partial<StoredSubscription> & Record<string, unknown>;
 
 const verifyIdTokenMock = jest.fn();
 const subscriptionGetMock = jest.fn();
@@ -42,14 +45,14 @@ import { sugestaoFixture } from '../support/fixtures-contrato';
 const FUTURE = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
 const PAST = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 
-function subscriptionDoc(partial: Partial<UserSubscription>) {
+function subscriptionDoc(partial: StoredDoc) {
   return {
     exists: true,
     data: () => ({
       status: 'none',
       plan: 'basic',
       interval: 'month',
-      provider: 'stripe',
+      provider: 'manual',
       providerCustomerId: 'cus_1',
       providerSubscriptionId: 'sub_1',
       currentPeriodEnd: null,
@@ -60,10 +63,8 @@ function subscriptionDoc(partial: Partial<UserSubscription>) {
   };
 }
 
-function manualWithStripe(
-  manual: Partial<UserSubscription>,
-  stripe: Partial<StripeSubscriptionState>,
-) {
+/** Estado da Stripe guardado sob a concessão manual (#171), antes da #616. */
+function manualWithStripe(manual: StoredDoc, stripe: Record<string, unknown>) {
   return subscriptionDoc({
     status: 'active',
     provider: 'manual',
@@ -87,6 +88,7 @@ function abandonedCheckoutDoc() {
   return subscriptionDoc({
     status: 'active',
     interval: null,
+    provider: 'stripe',
     providerSubscriptionId: undefined,
     currentPeriodEnd: PAST,
   });
@@ -150,13 +152,14 @@ describe('gate de assinatura nos endpoints de sugestão IA', () => {
     ['expira', {}],
     ['é revogada', { status: 'canceled' as const, currentPeriodEnd: FUTURE }],
   ])(
-    'deve manter o acesso pela Stripe paga quando a concessão manual %s',
+    'não deve dar acesso pela Stripe guardada quando a concessão manual %s (#616)',
     async (_label, manual) => {
       subscriptionGetMock.mockResolvedValue(manualWithStripe(manual, {}));
 
       const get = await getSuggestionRequest();
-      expect(get.status).toBe(200);
-      expect(getSavedSuggestionMock).toHaveBeenCalled();
+      expect(get.status).toBe(403);
+      expect(get.body).toEqual(FORBIDDEN);
+      expect(getSavedSuggestionMock).not.toHaveBeenCalled();
     },
   );
 
@@ -342,7 +345,7 @@ describe('GET /api/me', () => {
     expect(response.body.entitlements).toEqual([]);
   });
 
-  it('deve devolver a Stripe guardada quando a concessão manual expirou', async () => {
+  it('não deve devolver a Stripe guardada quando a concessão manual expirou (#616)', async () => {
     subscriptionGetMock.mockResolvedValue(manualWithStripe({}, {}));
 
     const response = await request(app)
@@ -351,13 +354,13 @@ describe('GET /api/me', () => {
 
     expect(response.status).toBe(200);
     expect(response.body.subscription).toEqual({
-      status: 'active',
+      status: 'canceled',
       plan: 'basic',
-      interval: 'year',
-      currentPeriodEnd: FUTURE,
+      interval: null,
+      currentPeriodEnd: PAST,
       cancelAtPeriodEnd: false,
     });
-    expect(response.body.entitlements).toEqual(['ai', 'projections']);
+    expect(response.body.entitlements).toEqual([]);
     expect(JSON.stringify(response.body)).not.toContain('sub_1');
   });
 

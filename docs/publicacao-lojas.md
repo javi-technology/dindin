@@ -35,10 +35,9 @@ O identificador é **`tech.javi.dindin`** nas duas lojas e no Firebase
 
 ## Produtos de assinatura
 
-Cadastre nas duas lojas **o mesmo plano que a web vende** (mensal e anual, com
-os mesmos valores dos Prices da Stripe: `STRIPE_PRICE_BASIC_MONTHLY` e
-`STRIPE_PRICE_BASIC_YEARLY`). Use ids idênticos nas duas lojas, para o backend
-mapear o produto ao entitlement sem tabela por plataforma. Sugestão:
+Cadastre nas duas lojas **o mesmo plano** (mensal e anual). Use ids idênticos
+nas duas lojas, para o backend mapear o produto ao entitlement sem tabela por
+plataforma. Sugestão:
 
 | Plano  | Id do produto          |
 | ------ | ---------------------- |

@@ -59,7 +59,7 @@ describe('AppComponent', () => {
     fixture = TestBed.createComponent(AppComponent);
   });
 
-  it('deve exibir navegação entre dashboard, carteira, geladeira, proventos, carteira recomendada, simulação e assinatura quando autenticado', () => {
+  it('deve exibir navegação entre dashboard, carteira, geladeira, proventos, carteira recomendada e simulação quando autenticado', () => {
     billingServiceMock.loaded.set(true);
     authServiceMock.user.set({ email: 'user@dindin.app' });
 
@@ -76,7 +76,6 @@ describe('AppComponent', () => {
       'Proventos',
       'Carteira recomendada',
       'Simulação',
-      'Assinatura',
     ]);
   });
 
@@ -237,12 +236,14 @@ describe('AppComponent', () => {
       expect(billingLink()).toBeNull();
     });
 
-    it('deve exibir o link com a cobrança ligada', () => {
+    // Sem a Stripe (issue #616), não há página de assinatura para linkar.
+    it('não deve exibir o link nem com a cobrança ligada', () => {
       billingServiceMock.billingEnabled.set(true);
+      billingServiceMock.isSubscriber.set(true);
 
       fixture.detectChanges();
 
-      expect(billingLink()).toBeTruthy();
+      expect(billingLink()).toBeNull();
     });
   });
 

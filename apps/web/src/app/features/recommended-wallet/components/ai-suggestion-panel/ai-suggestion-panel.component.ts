@@ -6,7 +6,6 @@ import {
   signal,
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { RouterLink } from '@angular/router';
 import {
   AiSuggestion,
   AiSuggestionAppliedItem,
@@ -18,6 +17,7 @@ import {
   parseBrlNumber,
 } from '../../../../shared/utils/format.util';
 import { LucideSparkles, LucideWallet } from '@lucide/angular';
+import { ONDE_ASSINAR } from '../../../../shared/constants/onde-assinar';
 
 export interface GenerateRequest {
   /** `undefined` quando o usuário não informou aporte. */
@@ -41,10 +41,12 @@ export interface ApplyRequest {
   selector: 'app-ai-suggestion-panel',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, RouterLink, LucideSparkles, LucideWallet],
+  imports: [DatePipe, LucideSparkles, LucideWallet],
   templateUrl: './ai-suggestion-panel.component.html',
 })
 export class AiSuggestionPanelComponent {
+  /** Onde assinar, já que o web não vende assinatura (issue #616). */
+  readonly ondeAssinar = ONDE_ASSINAR;
   readonly suggestion = input<AiSuggestion | null>(null);
   readonly loading = input(false);
   /** Falha vinda do pai (API). */

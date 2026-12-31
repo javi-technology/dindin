@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import {
   PaymentSchedule,
   afterComDateNote,
@@ -11,6 +10,7 @@ import {
   formatCurrency,
   formatDate,
 } from '../../../../shared/utils/format.util';
+import { ONDE_ASSINAR } from '../../../../shared/constants/onde-assinar';
 
 /**
  * Agenda de pagamentos da tela de proventos (issue #311).
@@ -24,10 +24,11 @@ import {
   host: { class: 'block' },
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink],
   templateUrl: './payment-schedule.component.html',
 })
 export class PaymentScheduleComponent {
+  /** Onde assinar, já que o web não vende assinatura (issue #616). */
+  readonly ondeAssinar = ONDE_ASSINAR;
   readonly schedule = input.required<PaymentSchedule>();
   readonly hiddenDateCount = input(0);
   readonly hiddenWithoutDateCount = input(0);

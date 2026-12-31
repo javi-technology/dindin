@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { PaymentSchedule } from '../../../../shared/utils/payment-schedule.util';
 import { PaymentScheduleComponent } from './payment-schedule.component';
+import { ONDE_ASSINAR } from '../../../../shared/constants/onde-assinar';
 
 // ---------------------------------------------------------------------------
 // Testes da agenda de pagamentos (issue #311)
@@ -262,6 +263,32 @@ describe('PaymentScheduleComponent', () => {
       expect(element('[data-testid="schedule-paywall"]')).toBeNull();
     });
 
+    it('deve concordar no singular com uma data de pagamento oculta', () => {
+      setup(schedule, 1);
+
+      const paywall = (
+        element('[data-testid="schedule-paywall"]')?.textContent ?? ''
+      ).replace(/\s+/g, ' ');
+
+      expect(paywall).toContain('Mais 1 data de pagamento bloqueada.');
+      expect(paywall).not.toContain('bloqueadas');
+    });
+
+    // Os parágrafos do aviso têm o mesmo espaço entre si.
+    it('deve espaçar igualmente os parágrafos do aviso', () => {
+      setup(schedule, 1);
+
+      const paragrafos = Array.from(
+        element('[data-testid="schedule-paywall"]')?.querySelectorAll('p') ??
+          [],
+      );
+
+      expect(paragrafos.length).toBe(3);
+      for (const p of paragrafos) {
+        expect(p.classList).toContain('mt-2');
+      }
+    });
+
     it('deve contar as datas de pagamento ocultas', () => {
       setup(schedule, 2);
 
@@ -269,7 +296,9 @@ describe('PaymentScheduleComponent', () => {
         element('[data-testid="schedule-paywall"]')?.textContent ?? '';
 
       expect(paywall).toContain('Mais 2 datas de pagamento bloqueadas.');
-      expect(element('[data-testid="schedule-paywall-cta"]')).not.toBeNull();
+      // Sem página de assinatura (issue #616), o aviso não tem link.
+      expect(element('[data-testid="schedule-paywall-cta"]')).toBeNull();
+      expect(paywall).toContain(ONDE_ASSINAR);
     });
 
     it('deve contar os ativos sem data ocultos', () => {

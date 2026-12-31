@@ -109,15 +109,6 @@
             >
           }
         </span>
-        @if (showBillingLink()) {
-          <a
-            routerLink="/assinatura"
-            routerLinkActive="text-action! font-semibold"
-            class="text-sm font-medium text-text-secondary hover:text-action"
-            data-testid="billing-link"
-            >Assinatura</a
-          >
-        }
       </nav>
       <span class="text-sm text-text-secondary hidden sm:inline">{{
         currentUser.email

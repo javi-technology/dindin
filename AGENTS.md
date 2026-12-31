@@ -470,26 +470,28 @@ git checkout -b issue-<numero_issue>
   rotas com `requireEntitlement` atendem todos, e `GET /api/me` devolve todos
   os entitlements. Web e app leem os entitlements de lá, então o paywall some
   **também no app já instalado**, sem versão nova nas lojas.
-- Checkout da Stripe e compra in-app recusam com **409 `BILLING_DISABLED`**.
-  Portal da Stripe e webhooks (da Stripe e das lojas) **continuam ligados**:
-  quem já assina precisa conseguir cancelar, e o cancelamento precisa chegar.
+- A compra in-app recusa com **409 `BILLING_DISABLED`**. As notificações das
+  lojas **continuam ligadas**: quem já assina precisa conseguir cancelar, e o
+  cancelamento precisa chegar.
 - `GET /api/me` informa `billingEnabled`. Sem o campo (API anterior), os
   clientes assumem a cobrança ligada. Com `false`, o web esconde o selo
   "Assinante/Não assinante". O app deixa de marcar a simulação por ativo
   como recurso de assinante.
-- **A página de assinatura só existe com a cobrança ligada** (issue #607). Com
-  ela desligada, o link "Assinatura" some do menu **inclusive para quem ainda
-  assina**, e o `billingGuard` leva `/assinatura` ao dashboard (também na volta
-  do portal e do checkout). O link só aparece depois de o `/api/me` carregar,
-  para não piscar no menu. Quem ainda assina cancela pela Stripe (link do
-  e-mail de cobrança ou pelo administrador), já que o portal deixa de ter
-  entrada no app; ele e os webhooks continuam ligados para isso.
+- **A Stripe saiu do DinDin** (issue #616), sem assinante ativo: o código, o
+  SDK, as rotas de checkout, portal e webhook, os segredos `STRIPE_*` da
+  function `api` e a página de assinatura do web (`/assinatura`, o guard e o
+  link do menu). Os paywalls do web não têm mais link "Assinar". Documento de
+  assinatura gravado pela Stripe é lido como **encerrado e sem provedor**
+  (`resolveSubscription`), e o estado dela guardado sob uma concessão manual é
+  ignorado; o checkout abandonado da #173 continua lido como concessão manual.
+  A política de privacidade segue citando a Stripe como processador de quem
+  assinou.
 - No lugar do selo, o cabeçalho do web mostra o **Buy Me a Coffee**
   (`BUY_ME_A_COFFEE_URL`, em `app.component.ts`), aberto em nova aba com
   `rel="noopener noreferrer"`. Apoio é contribuição voluntária, por fora do
   app: não libera recurso nenhum, ou voltaria a ser cobrança.
-- **A integração com a Stripe e com as lojas continua no código**, e as regras
-  das seções de assinatura abaixo continuam valendo para quando for religada.
+- **A integração com as lojas continua no código**, e as regras das seções de
+  assinatura abaixo continuam valendo para quando for religada.
   A suíte da API roda com `BILLING_ENABLED=true` (`tests/setup-env.js`), e o
   modo gratuito é coberto à parte. Religar a cobrança exige antes resolver o
   enquadramento na CVM e a emissão de NFS-e.
@@ -510,16 +512,14 @@ git checkout -b issue-<numero_issue>
 - A compra in-app **só é oferecida com `COMPRA_IN_APP=true`** no build, e isso só
   se liga depois de os validadores estarem registrados no backend: sem eles toda
   compra responde 503 e o usuário pagaria sem acesso.
-- O entitlement é **um só** para Stripe, App Store e Google Play
-  (`provider: stripe | manual | apple | google`): quem assinou na web tem
-  acesso no app, e o contrário. Assinatura vigente de outro provedor recusa a
+- O entitlement é **um só** para concessão manual, App Store e Google Play
+  (`provider: manual | apple | google`). Assinatura vigente de outro provedor recusa a
   compra (409 `ALREADY_SUBSCRIBED`), e um recibo não vale para dois usuários
   (409 `RECEIPT_ALREADY_USED`, pelo vínculo em `storeSubscriptions`).
   Recibo ou notificação de **outra compra da mesma loja** não sobrescreve a
   assinatura vigente (restaurar um mensal cancelado não derruba o anual).
 - **Assinatura de loja vale até `currentPeriodEnd`**, mesmo sem notificação de
-  expiração. `providerEventCreated` é sempre em **segundos** e a ordenação de
-  eventos da Stripe só vale entre eventos da própria Stripe.
+  expiração. `providerEventCreated` é sempre em **segundos**.
 - As notificações de servidor das lojas (`/api/billing/store/*-notifications`)
   ficam fora do `authMiddleware`: quem autentica é o
   `StoreNotificationVerifier`, nunca o corpo. Notificação mais antiga que o

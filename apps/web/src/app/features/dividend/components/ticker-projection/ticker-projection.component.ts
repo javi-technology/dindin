@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { MonthlyIncomeItem } from '../../../../core/services/dividend.service';
 import { SparklineComponent } from '../../../../shared/components/charts/sparkline/sparkline.component';
 import {
@@ -7,6 +6,7 @@ import {
   formatDate,
 } from '../../../../shared/utils/format.util';
 import { DividendTrend } from '../../../../shared/utils/dividend-trend.util';
+import { ONDE_ASSINAR } from '../../../../shared/constants/onde-assinar';
 
 /** Ativo com seu histórico de provento por cota e a tendência resultante. */
 export interface TickerCard {
@@ -26,10 +26,12 @@ export interface TickerCard {
   host: { class: 'block' },
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, SparklineComponent],
+  imports: [SparklineComponent],
   templateUrl: './ticker-projection.component.html',
 })
 export class TickerProjectionComponent {
+  /** Onde assinar, já que o web não vende assinatura (issue #616). */
+  readonly ondeAssinar = ONDE_ASSINAR;
   readonly cards = input<TickerCard[]>([]);
   /** Ativos omitidos pelo recorte gratuito (#262). */
   readonly hiddenCount = input(0);

@@ -1,12 +1,11 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpClient } from '@angular/common/http';
-import { Observable, map, tap } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 import {
   Entitlement,
   MeResponse,
   PublicSubscription,
-  SubscriptionInterval,
   SubscriptionStatus,
 } from 'dindin-shared-types';
 import { AuthService } from './auth.service';
@@ -87,36 +86,8 @@ export class BillingService {
     );
   }
 
-  createCheckoutSession(
-    interval: SubscriptionInterval,
-  ): Observable<{ url: string }> {
-    return this.http.post<{ url: string }>('/api/billing/checkout-session', {
-      interval,
-    });
-  }
-
-  createPortalSession(): Observable<{ url: string }> {
-    return this.http.post<{ url: string }>('/api/billing/portal-session', {});
-  }
-
-  startCheckout(interval: SubscriptionInterval): Observable<void> {
-    return this.createCheckoutSession(interval).pipe(
-      map(({ url }) => this.redirectTo(url)),
-    );
-  }
-
-  openPortal(): Observable<void> {
-    return this.createPortalSession().pipe(
-      map(({ url }) => this.redirectTo(url)),
-    );
-  }
-
   markSubscriptionRequired(): void {
     this.subscriptionRequired.set(true);
     this.meState.update((me) => (me ? { ...me, entitlements: [] } : me));
-  }
-
-  redirectTo(url: string): void {
-    window.location.assign(url);
   }
 }

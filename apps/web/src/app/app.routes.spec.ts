@@ -2,11 +2,9 @@ import { Route } from '@angular/router';
 import { routes } from './app.routes';
 import { adminGuard } from './core/guards/admin.guard';
 import { authGuard } from './core/guards/auth.guard';
-import { billingGuard } from './core/guards/billing.guard';
 import { loginGuard } from './core/guards/login.guard';
 import { AdminAssetsComponent } from './features/admin-assets/admin-assets.component';
 import { AdminUsersComponent } from './features/admin-users/admin-users.component';
-import { BillingComponent } from './features/billing/billing.component';
 import { DashboardComponent } from './features/dashboard/dashboard.component';
 import { DividendComponent } from './features/dividend/dividend.component';
 import { FridgeComponent } from './features/fridge/fridge.component';
@@ -35,11 +33,6 @@ const ROTAS = [
     path: 'carteira-recomendada',
     componente: RecommendedWalletComponent,
     guards: [authGuard],
-  },
-  {
-    path: 'assinatura',
-    componente: BillingComponent,
-    guards: [authGuard, billingGuard],
   },
   {
     path: 'admin/assets',
@@ -74,6 +67,12 @@ describe('app routes', () => {
     it('deve exigir os guards da rota', () => {
       expect(rota(path).canActivate).toEqual(guards);
     });
+  });
+
+  // A página de assinatura abria o checkout e o portal da Stripe, que saiu do
+  // DinDin (issue #616). O endereço antigo cai no curinga e vai à raiz.
+  it('não deve ter a página de assinatura', () => {
+    expect(routes.find((r) => r.path === 'assinatura')).toBeUndefined();
   });
 
   it('deve redirecionar rota desconhecida para a raiz', () => {

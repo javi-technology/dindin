@@ -360,18 +360,17 @@ describe('asyncHandler', () => {
       });
     });
 
-    // Os erros do SDK da Stripe trazem statusCode. Antes o billing trocava a
-    // mensagem de qualquer 5xx pela genérica; o texto cru da Stripe não pode
-    // chegar ao cliente.
-    it('não deve expor a mensagem de 5xx sem expose, como os da Stripe', async () => {
-      const stripeError = Object.assign(
-        new Error('An error occurred with our connection to Stripe.'),
-        { type: 'StripeConnectionError', statusCode: 503 },
+    // Erros de SDK de terceiros trazem statusCode; o texto cru do provedor
+    // não pode chegar ao cliente.
+    it('não deve expor a mensagem de 5xx sem expose, como os de SDK', async () => {
+      const sdkError = Object.assign(
+        new Error('An error occurred with our connection to the provider.'),
+        { type: 'ConnectionError', statusCode: 503 },
       );
-      const handler = jest.fn().mockRejectedValue(stripeError);
+      const handler = jest.fn().mockRejectedValue(sdkError);
       const res = createResponse();
 
-      await asyncHandler('createCheckoutSession', handler)(
+      await asyncHandler('registerStorePurchase', handler)(
         createRequest(),
         res as unknown as Response,
       );

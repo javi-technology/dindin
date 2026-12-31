@@ -1,4 +1,4 @@
-import type { UserSubscription } from 'dindin-shared-types';
+import type { StoredSubscription } from '../../src/billing/entitlement.service';
 
 // ---------------------------------------------------------------------------
 // Compra in-app e conciliação da assinatura nas lojas (issue #405)
@@ -54,7 +54,7 @@ function snap(data?: unknown) {
 }
 
 function stubStorage(
-  sub?: Partial<UserSubscription>,
+  sub?: Partial<StoredSubscription>,
   mapping?: { uid: string },
 ) {
   txGetMock.mockImplementation(async (ref: { path: string }) =>
@@ -107,8 +107,8 @@ describe('registerStorePurchase', () => {
     expect(result).toMatchObject({ status: 'active', interval: 'month' });
   });
 
-  // A Stripe compara `providerEventCreated` em segundos; gravar milissegundos
-  // faria todo evento dela parecer antigo (issue #405).
+  // `providerEventCreated` é gravado em segundos (issue #405), a unidade dos
+  // documentos já gravados.
   it('grava providerEventCreated em segundos', async () => {
     validateMock.mockResolvedValue({ ...valid, eventTime: 1_700_000_123_456 });
     await registerStorePurchase(input);
@@ -201,10 +201,10 @@ describe('registerStorePurchase', () => {
     expect(result.status).toBe('canceled');
   });
 
-  it('recusa quando já há assinatura Stripe vigente', async () => {
+  it('recusa quando já há concessão manual vigente', async () => {
     stubStorage({
       status: 'active',
-      provider: 'stripe',
+      provider: 'manual',
       currentPeriodEnd: FUTURE,
     });
     await expect(registerStorePurchase(input)).rejects.toMatchObject({
@@ -212,6 +212,25 @@ describe('registerStorePurchase', () => {
       code: 'ALREADY_SUBSCRIBED',
     });
     expect(txSetMock).not.toHaveBeenCalled();
+  });
+
+  // A Stripe saiu do DinDin (issue #616): a assinatura gravada por ela não
+  // vale mais e não impede a compra na loja.
+  it('aceita a compra sobre assinatura Stripe gravada', async () => {
+    stubStorage({
+      status: 'active',
+      provider: 'stripe',
+      providerSubscriptionId: 'sub_1',
+      providerEventCreated: 9_999_999_999,
+      currentPeriodEnd: FUTURE,
+    });
+    const result = await registerStorePurchase(input);
+    expect(result.status).toBe('active');
+    expect(txSetMock).toHaveBeenCalledWith(
+      expect.objectContaining({ path: 'sub/alice' }),
+      expect.objectContaining({ provider: 'apple' }),
+      { merge: true },
+    );
   });
 
   it('recusa recibo que já pertence a outro usuário', async () => {
@@ -341,7 +360,7 @@ describe('applyStoreNotification', () => {
 
   it('não sobrescreve assinatura de outro provedor vigente', async () => {
     stubStorage(
-      { status: 'active', provider: 'stripe', currentPeriodEnd: FUTURE },
+      { status: 'active', provider: 'manual', currentPeriodEnd: FUTURE },
       { uid: 'alice' },
     );
     await applyStoreNotification({
@@ -349,5 +368,27 @@ describe('applyStoreNotification', () => {
       info: { ...valid, status: 'canceled', eventTime: 2000 },
     });
     expect(txSetMock).not.toHaveBeenCalled();
+  });
+
+  it('aplica a notificação sobre assinatura Stripe gravada (#616)', async () => {
+    stubStorage(
+      {
+        status: 'active',
+        provider: 'stripe',
+        providerSubscriptionId: 'sub_1',
+        providerEventCreated: 9_999_999_999,
+        currentPeriodEnd: FUTURE,
+      },
+      { uid: 'alice' },
+    );
+    await applyStoreNotification({
+      ...base,
+      info: { ...valid, status: 'active', eventTime: 2000 },
+    });
+    expect(txSetMock).toHaveBeenCalledWith(
+      expect.objectContaining({ path: 'sub/alice' }),
+      expect.objectContaining({ provider: 'google' }),
+      { merge: true },
+    );
   });
 });

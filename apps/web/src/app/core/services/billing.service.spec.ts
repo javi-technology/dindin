@@ -125,33 +125,17 @@ describe('BillingService', () => {
     expect(service.isSubscriber()).toBe(false);
   });
 
-  it('deve iniciar checkout e redirecionar para a url retornada', () => {
-    vi.spyOn(service, 'redirectTo').mockImplementation(() => {});
-
-    service.startCheckout('year').subscribe();
-
-    const request = httpMock.expectOne('/api/billing/checkout-session');
-    expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual({ interval: 'year' });
-    request.flush({ url: 'https://checkout.example.com' });
-
-    expect(service.redirectTo).toHaveBeenCalledWith(
-      'https://checkout.example.com',
-    );
-  });
-
-  it('deve abrir o portal e redirecionar para a url retornada', () => {
-    vi.spyOn(service, 'redirectTo').mockImplementation(() => {});
-
-    service.openPortal().subscribe();
-
-    const request = httpMock.expectOne('/api/billing/portal-session');
-    expect(request.request.method).toBe('POST');
-    request.flush({ url: 'https://portal.example.com' });
-
-    expect(service.redirectTo).toHaveBeenCalledWith(
-      'https://portal.example.com',
-    );
+  // O checkout e o portal eram da Stripe, que saiu do DinDin (issue #616).
+  it('não deve oferecer checkout nem portal de assinatura', () => {
+    for (const metodo of [
+      'createCheckoutSession',
+      'createPortalSession',
+      'startCheckout',
+      'openPortal',
+      'redirectTo',
+    ]) {
+      expect(metodo in service).toBe(false);
+    }
   });
 
   it('deve marcar assinatura exigida e remover os entitlements', () => {

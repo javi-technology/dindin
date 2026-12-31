@@ -146,17 +146,15 @@
                   </td>
                   <td class="py-3 px-4">
                     <div class="flex flex-wrap gap-3">
-                      @if (canGrant(user)) {
-                        <button
-                          type="button"
-                          class="inline-flex items-center text-action hover:text-brand-ink text-sm font-medium"
-                          data-testid="grant-button"
-                          (click)="openGrant(user)"
-                        >
-                          <svg lucideShieldCheck [size]="16" class="mr-1"></svg>
-                          Conceder acesso
-                        </button>
-                      }
+                      <button
+                        type="button"
+                        class="inline-flex items-center text-action hover:text-brand-ink text-sm font-medium"
+                        data-testid="grant-button"
+                        (click)="openGrant(user)"
+                      >
+                        <svg lucideShieldCheck [size]="16" class="mr-1"></svg>
+                        Conceder acesso
+                      </button>
                       @if (canRevoke(user)) {
                         <button
                           type="button"

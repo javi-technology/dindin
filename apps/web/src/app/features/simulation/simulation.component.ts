@@ -27,6 +27,7 @@ import {
 } from './components/asset-simulation/asset-simulation.component';
 import { parseBrlNumber } from '../../shared/utils/format.util';
 import { LucideArrowLeft, LucideCalculator } from '@lucide/angular';
+import { ONDE_ASSINAR } from '../../shared/constants/onde-assinar';
 
 /**
  * Tela de simulação de investimento (issue #396).
@@ -51,6 +52,8 @@ import { LucideArrowLeft, LucideCalculator } from '@lucide/angular';
   templateUrl: './simulation.component.html',
 })
 export class SimulationComponent implements OnInit {
+  /** Onde assinar, já que o web não vende assinatura (issue #616). */
+  readonly ondeAssinar = ONDE_ASSINAR;
   private readonly simulationService = inject(SimulationService);
   private readonly billingService = inject(BillingService);
   private readonly destroyRef = inject(DestroyRef);

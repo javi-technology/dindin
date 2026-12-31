@@ -9,6 +9,7 @@ import { signal } from '@angular/core';
 import { BillingService } from '../../core/services/billing.service';
 import { SimulationService } from '../../core/services/simulation.service';
 import { SimulationComponent } from './simulation.component';
+import { ONDE_ASSINAR } from '../../shared/constants/onde-assinar';
 
 // ---------------------------------------------------------------------------
 // Testes da tela de simulação (issue #396)
@@ -328,11 +329,14 @@ describe('SimulationComponent', () => {
       expect(
         blocked.querySelector('[data-testid="simulation-paywall"]'),
       ).not.toBeNull();
+      // Sem página de assinatura (issue #616), o aviso não tem link.
       expect(
-        blocked
-          .querySelector('[data-testid="simulation-paywall-cta"]')
-          ?.getAttribute('href'),
-      ).toBe('/assinatura');
+        blocked.querySelector('[data-testid="simulation-paywall-cta"]'),
+      ).toBeNull();
+      expect(
+        blocked.querySelector('[data-testid="simulation-paywall"]')
+          ?.textContent,
+      ).toContain(ONDE_ASSINAR);
       expect(
         blocked.querySelector('[data-testid="simulate-button"]'),
       ).toBeNull();

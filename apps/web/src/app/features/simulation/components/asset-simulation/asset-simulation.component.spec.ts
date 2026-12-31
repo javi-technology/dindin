@@ -5,6 +5,7 @@ import {
   AssetSimulationComponent,
   AssetSimulationRequestEvent,
 } from './asset-simulation.component';
+import { ONDE_ASSINAR } from '../../../../shared/constants/onde-assinar';
 
 // ---------------------------------------------------------------------------
 // Testes da simulação por ativo (issue #397)
@@ -91,13 +92,16 @@ describe('AssetSimulationComponent', () => {
     ).toBeNull();
   });
 
-  it('deve conduzir ao fluxo de assinatura quando bloqueado', () => {
+  // Sem página de assinatura (issue #616), o aviso não tem link.
+  it('não deve levar à página de assinatura quando bloqueado', () => {
     render({ hasAccess: false, showPaywall: true });
-    const cta = element.querySelector(
-      '[data-testid="asset-paywall-cta"]',
-    ) as HTMLAnchorElement;
 
-    expect(cta.getAttribute('href')).toBe('/assinatura');
+    expect(
+      element.querySelector('[data-testid="asset-paywall-cta"]'),
+    ).toBeNull();
+    expect(
+      element.querySelector('[data-testid="asset-paywall"]')?.textContent,
+    ).toContain(ONDE_ASSINAR);
   });
 
   it('deve sinalizar o recurso como de assinante mesmo antes do paywall carregar', () => {

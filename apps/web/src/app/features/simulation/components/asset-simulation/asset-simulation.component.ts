@@ -5,7 +5,6 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import type {
   AssetSimulationResponse,
   SimulationMode,
@@ -13,6 +12,7 @@ import type {
 import { SimulationResultComponent } from '../simulation-result/simulation-result.component';
 import { parseBrlNumber } from '../../../../shared/utils/format.util';
 import { LucideCalculator, LucideSparkles } from '@lucide/angular';
+import { ONDE_ASSINAR } from '../../../../shared/constants/onde-assinar';
 
 export interface AssetSimulationRequestEvent {
   ticker: string;
@@ -27,21 +27,20 @@ export interface AssetSimulationRequestEvent {
  * Recurso de assinante, como a simulação por carteira (issue #573). O
  * selo aparece **antes** do formulário: descobrir que o recurso é pago só
  * depois de preencher ticker, valor e horizonte é o que faz o usuário desistir.
- * Quem não assina é levado ao fluxo de assinatura, não apenas informado.
+ * Quem não assina vê onde assinar: pelo app DinDin, nas lojas (issue #616).
+ * Na tela de simulação o paywall da página substitui este, que recebe
+ * `showPaywall=false`.
  */
 @Component({
   selector: 'app-asset-simulation',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    RouterLink,
-    LucideCalculator,
-    LucideSparkles,
-    SimulationResultComponent,
-  ],
+  imports: [LucideCalculator, LucideSparkles, SimulationResultComponent],
   templateUrl: './asset-simulation.component.html',
 })
 export class AssetSimulationComponent {
+  /** Onde assinar, já que o web não vende assinatura (issue #616). */
+  readonly ondeAssinar = ONDE_ASSINAR;
   readonly hasAccess = input(false);
   readonly showPaywall = input(false);
   readonly loading = input(false);
