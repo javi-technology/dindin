@@ -172,11 +172,17 @@
         O plano gratuito mostra as 2 datas mais próximas de hoje. Os totais
         acima já consideram todos os pagamentos.
       </p>
-      <p class="mt-1 text-sm text-text-secondary">
+      <p class="mt-2 text-sm text-text-secondary">
         @if (hiddenDateCount() > 0) {
           Mais {{ hiddenDateCount() }}
           {{ hiddenDateCount() === 1 ? 'data' : 'datas' }} de pagamento
-          {{ hiddenWithoutDateCount() > 0 ? 'e' : 'bloqueadas.' }}
+          {{
+            hiddenWithoutDateCount() > 0
+              ? 'e'
+              : hiddenDateCount() === 1
+                ? 'bloqueada.'
+                : 'bloqueadas.'
+          }}
         }
         @if (hiddenWithoutDateCount() > 0) {
           {{ hiddenDateCount() > 0 ? '' : 'Mais' }}
