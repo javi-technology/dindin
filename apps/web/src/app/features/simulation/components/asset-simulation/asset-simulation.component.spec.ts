@@ -5,6 +5,7 @@ import {
   AssetSimulationComponent,
   AssetSimulationRequestEvent,
 } from './asset-simulation.component';
+import { ONDE_ASSINAR } from '../../../../shared/constants/assinatura';
 
 // ---------------------------------------------------------------------------
 // Testes da simulação por ativo (issue #397)
@@ -98,6 +99,9 @@ describe('AssetSimulationComponent', () => {
     expect(
       element.querySelector('[data-testid="asset-paywall-cta"]'),
     ).toBeNull();
+    expect(
+      element.querySelector('[data-testid="asset-paywall"]')?.textContent,
+    ).toContain(ONDE_ASSINAR);
   });
 
   it('deve sinalizar o recurso como de assinante mesmo antes do paywall carregar', () => {

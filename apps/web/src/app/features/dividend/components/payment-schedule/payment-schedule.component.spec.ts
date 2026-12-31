@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { PaymentSchedule } from '../../../../shared/utils/payment-schedule.util';
 import { PaymentScheduleComponent } from './payment-schedule.component';
+import { ONDE_ASSINAR } from '../../../../shared/constants/assinatura';
 
 // ---------------------------------------------------------------------------
 // Testes da agenda de pagamentos (issue #311)
@@ -271,6 +272,7 @@ describe('PaymentScheduleComponent', () => {
       expect(paywall).toContain('Mais 2 datas de pagamento bloqueadas.');
       // Sem página de assinatura (issue #616), o aviso não tem link.
       expect(element('[data-testid="schedule-paywall-cta"]')).toBeNull();
+      expect(paywall).toContain(ONDE_ASSINAR);
     });
 
     it('deve contar os ativos sem data ocultos', () => {

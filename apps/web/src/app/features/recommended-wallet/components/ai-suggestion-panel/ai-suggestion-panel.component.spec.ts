@@ -6,6 +6,7 @@ import {
   ApplyRequest,
   GenerateRequest,
 } from './ai-suggestion-panel.component';
+import { ONDE_ASSINAR } from '../../../../shared/constants/assinatura';
 
 // ---------------------------------------------------------------------------
 // Testes do painel de sugestão da IA (issue #310)
@@ -110,6 +111,9 @@ describe('AiSuggestionPanelComponent', () => {
       expect(element('[data-testid="paywall-cta"]')).toBeNull();
       expect(element('[data-testid="ai-paywall"]')?.textContent).not.toContain(
         'grátis',
+      );
+      expect(element('[data-testid="ai-paywall"]')?.textContent).toContain(
+        ONDE_ASSINAR,
       );
     });
 
