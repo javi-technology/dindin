@@ -109,6 +109,7 @@ describe('AdminUsersComponent', () => {
       expect(rows[1].textContent).toContain('31/12/2099');
 
       expect(rows[2].textContent).not.toContain('Stripe');
+      expect(rows[2].textContent).toContain('App Store');
     });
 
     it('deve indicar concessão manual sem validade', () => {
@@ -142,6 +143,23 @@ describe('AdminUsersComponent', () => {
       fixture.detectChanges();
 
       expect(queryAll('user-row')[0].textContent).toContain('Expirada');
+    });
+
+    it('deve nomear as lojas como provedor', () => {
+      serviceMock.list.and.returnValue(
+        of([
+          makeUser('apple', { status: 'active', provider: 'apple' }),
+          makeUser('google', { status: 'active', provider: 'google' }),
+          makeUser('sem', { status: 'canceled', provider: null }),
+        ]),
+      );
+      component.search();
+      fixture.detectChanges();
+
+      const rows = queryAll('user-row');
+      expect(rows[0].textContent).toContain('App Store');
+      expect(rows[1].textContent).toContain('Google Play');
+      expect(rows[2].textContent).toContain('—');
     });
 
     it('deve exibir estado vazio', () => {
