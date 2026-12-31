@@ -24,7 +24,11 @@ const txUpdateMock = jest.fn();
 const runTransactionMock = jest.fn();
 
 /** Documentos `users/{uid}/billing/subscription` em memória. */
-let subscriptions: Map<string, Partial<StoredSubscription>>;
+/** Docs gravados antes da #616 trazem campos que a API não lê mais. */
+let subscriptions: Map<
+  string,
+  Partial<StoredSubscription> & Record<string, unknown>
+>;
 
 function subscriptionRef(uid: string) {
   return {

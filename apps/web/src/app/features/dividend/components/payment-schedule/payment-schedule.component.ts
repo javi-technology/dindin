@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import {
   PaymentSchedule,
   afterComDateNote,
@@ -24,7 +23,6 @@ import {
   host: { class: 'block' },
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink],
   templateUrl: './payment-schedule.component.html',
 })
 export class PaymentScheduleComponent {

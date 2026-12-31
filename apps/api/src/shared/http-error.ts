@@ -4,7 +4,7 @@
  * O `asyncHandler` já traduzia `statusCode` e `expose` em resposta desde a
  * #222, mas a convenção não tinha uma classe: `type StatusError` e
  * `createError` apareciam redefinidos em `ai-suggestion.service`,
- * `suggestion-applied.service` e `stripe.client`, com regras ligeiramente
+ * `suggestion-applied.service` e no cliente de cobrança, com regras ligeiramente
  * diferentes, e `recommended-wallet.service`/`.controller` montavam o erro
  * inline com `Object.assign`. Cada cópia era uma chance de esquecer o
  * `expose` e vazar detalhe interno, ou de omiti-lo e engolir uma mensagem

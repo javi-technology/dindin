@@ -161,7 +161,7 @@ describe('entitlement.service – resolveSubscription (docs da Stripe, #616)', (
   it.each(['active', 'trialing', 'past_due'] as const)(
     'deve tratar a assinatura Stripe %s como cancelada, sem provedor',
     (status) => {
-      const resolved = resolveSubscription(stripeDoc({ status }), NOW);
+      const resolved = resolveSubscription(stripeDoc({ status }));
 
       expect(resolved.status).toBe('canceled');
       expect(resolved.provider).toBeNull();
@@ -173,7 +173,7 @@ describe('entitlement.service – resolveSubscription (docs da Stripe, #616)', (
   it.each(['none', 'canceled'] as const)(
     'deve manter o status %s da assinatura Stripe, sem provedor',
     (status) => {
-      const resolved = resolveSubscription(stripeDoc({ status }), NOW);
+      const resolved = resolveSubscription(stripeDoc({ status }));
 
       expect(resolved.status).toBe(status);
       expect(resolved.provider).toBeNull();
@@ -186,7 +186,6 @@ describe('entitlement.service – resolveSubscription (docs da Stripe, #616)', (
         providerEventCreated: 1,
         stripe: { status: 'active' },
       } as Partial<StoredSubscription>),
-      NOW,
     );
 
     expect(resolved).not.toHaveProperty('providerCustomerId');
@@ -196,17 +195,14 @@ describe('entitlement.service – resolveSubscription (docs da Stripe, #616)', (
   });
 
   it('deve ignorar a Stripe guardada sob concessão manual vencida', () => {
-    const resolved = resolveSubscription(
-      {
-        ...NO_SUBSCRIPTION,
-        status: 'active',
-        plan: 'basic',
-        provider: 'manual',
-        currentPeriodEnd: PAST,
-        stripe: { status: 'active', currentPeriodEnd: FUTURE },
-      } as StoredSubscription,
-      NOW,
-    );
+    const resolved = resolveSubscription({
+      ...NO_SUBSCRIPTION,
+      status: 'active',
+      plan: 'basic',
+      provider: 'manual',
+      currentPeriodEnd: PAST,
+      stripe: { status: 'active', currentPeriodEnd: FUTURE },
+    } as StoredSubscription);
 
     expect(resolved.provider).toBe('manual');
     expect(resolved).not.toHaveProperty('stripe');
@@ -221,7 +217,7 @@ describe('entitlement.service – resolveSubscription (docs da Stripe, #616)', (
       currentPeriodEnd: FUTURE,
     });
 
-    expect(resolveSubscription(doc, NOW)).toEqual(doc);
+    expect(resolveSubscription(doc)).toEqual(doc);
   });
 
   // Antes da #173, abrir o checkout gravava `provider: 'stripe'` sobre uma
@@ -238,7 +234,7 @@ describe('entitlement.service – resolveSubscription (docs da Stripe, #616)', (
     it.each(['active', 'trialing'] as const)(
       'deve tratar como concessão manual com status %s',
       (status) => {
-        const resolved = resolveSubscription(abandoned({ status }), NOW);
+        const resolved = resolveSubscription(abandoned({ status }));
 
         expect(resolved.provider).toBe('manual');
         expect(isEntitled(resolved, 'ai', false, NOW)).toBe(false);
@@ -249,7 +245,6 @@ describe('entitlement.service – resolveSubscription (docs da Stripe, #616)', (
     it('deve manter a concessão manual vigente', () => {
       const resolved = resolveSubscription(
         abandoned({ currentPeriodEnd: FUTURE }),
-        NOW,
       );
 
       expect(resolved.provider).toBe('manual');

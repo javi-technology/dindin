@@ -86,17 +86,7 @@ export type SubscriptionPlan = 'basic';
 
 export type SubscriptionInterval = 'month' | 'year';
 
-export type SubscriptionProvider = 'stripe' | 'manual' | 'apple' | 'google';
-
-/** Último estado da assinatura Stripe recebido pelo webhook (#171). */
-export interface StripeSubscriptionState {
-  status: SubscriptionStatus;
-  interval: SubscriptionInterval | null;
-  providerSubscriptionId?: string;
-  currentPeriodEnd: string | null;
-  cancelAtPeriodEnd: boolean;
-  updatedAt: string;
-}
+export type SubscriptionProvider = 'manual' | 'apple' | 'google';
 
 /**
  * Documento `users/{uid}/billing/subscription`. Ausência equivale a `status: 'none'`.
@@ -106,17 +96,14 @@ export interface UserSubscription {
   plan: SubscriptionPlan | null;
   interval: SubscriptionInterval | null;
   provider: SubscriptionProvider | null;
-  providerCustomerId?: string;
   providerSubscriptionId?: string;
   /**
-   * `event.created` do último evento aplicado — protege contra webhooks fora de ordem.
+   * `event.created` do último evento aplicado — protege contra notificações das lojas fora de ordem, em segundos.
    */
   providerEventCreated?: number;
   currentPeriodEnd: string | null;
   cancelAtPeriodEnd: boolean;
   updatedAt: string;
-  /** Ausente em docs anteriores à #171. */
-  stripe?: StripeSubscriptionState;
 }
 
 /**
@@ -173,7 +160,7 @@ export interface SetupResponse {
   fridgeCreated: boolean;
 }
 
-/** Pública + provedor (#150) + status da Stripe guardada (#171). */
+/** Pública + provedor (#150). */
 export interface AdminSubscriptionView {
   status: SubscriptionStatus;
   plan: SubscriptionPlan | null;
@@ -181,7 +168,6 @@ export interface AdminSubscriptionView {
   currentPeriodEnd: string | null;
   cancelAtPeriodEnd: boolean;
   provider: SubscriptionProvider | null;
-  stripeStatus: SubscriptionStatus | null;
 }
 
 export interface AdminUser {
@@ -196,18 +182,6 @@ export interface AdminUser {
 export interface GrantSubscriptionRequest {
   plan: SubscriptionPlan;
   currentPeriodEnd: string | null;
-}
-
-export interface CheckoutSessionRequest {
-  interval?: SubscriptionInterval;
-}
-
-export interface CheckoutSessionResponse {
-  url: string;
-}
-
-export interface PortalSessionResponse {
-  url: string;
 }
 
 export interface CreateAssetRequest {

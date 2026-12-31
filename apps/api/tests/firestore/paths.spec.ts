@@ -38,7 +38,6 @@ import {
   aiSuggestionsCollection,
   alertsCollection,
   assetsCollection,
-  billingEventsCollection,
   dividendsCollection,
   fridgeItemsCollection,
   fridgesCollection,
@@ -223,12 +222,6 @@ describe('caminhos do Firestore', () => {
       recommendedWalletsCollection();
 
       expect(visited).toEqual(['collection:recommendedWallets']);
-    });
-
-    it('deve montar billingEvents', () => {
-      billingEventsCollection();
-
-      expect(visited).toEqual(['collection:billingEvents']);
     });
   });
 });

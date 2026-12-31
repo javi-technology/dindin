@@ -49,14 +49,6 @@ export class AppComponent {
   readonly isSubscriber = this.billingService.isSubscriber;
   readonly billingEnabled = this.billingService.billingEnabled;
   readonly buyMeACoffeeUrl = BUY_ME_A_COFFEE_URL;
-  /**
-   * O link de assinatura só existe com a cobrança ligada, inclusive para quem
-   * ainda assina (issue #607), e só depois de a assinatura carregar: antes
-   * disso, ele piscaria no menu de quem não deve vê-lo.
-   */
-  readonly showBillingLink = computed(
-    () => this.billingService.loaded() && this.billingService.billingEnabled(),
-  );
   readonly version = APP_VERSION;
   /**
    * Cadeado no link da simulação, recurso de assinante (issue #573). Usa o

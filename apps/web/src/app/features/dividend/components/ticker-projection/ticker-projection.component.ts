@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { MonthlyIncomeItem } from '../../../../core/services/dividend.service';
 import { SparklineComponent } from '../../../../shared/components/charts/sparkline/sparkline.component';
 import {
@@ -26,7 +25,7 @@ export interface TickerCard {
   host: { class: 'block' },
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, SparklineComponent],
+  imports: [SparklineComponent],
   templateUrl: './ticker-projection.component.html',
 })
 export class TickerProjectionComponent {

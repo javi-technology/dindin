@@ -7,14 +7,12 @@ import {
   UserSubscription,
 } from 'dindin-shared-types';
 import {
-  isEntitled,
   listEntitlements,
   NO_SUBSCRIPTION,
-  repairAbandonedCheckout,
   resolveSubscription,
+  StoredSubscription,
   subscriptionDoc,
   toPublicSubscription,
-  toStripeState,
 } from '../../billing/entitlement.service';
 import { asyncHandler } from '../../middleware/async-handler';
 import { routeParam } from '../../shared/route-params';
@@ -24,21 +22,14 @@ const VALID_PLANS: SubscriptionPlan[] = ['basic'];
 const LIST_USERS_PAGE_SIZE = 1000;
 /** Máximo de usuários por busca — evita ler a assinatura de toda a base. */
 export const ADMIN_USERS_LIMIT = 100;
-const STRIPE_SUBSCRIPTION_CODE = 'STRIPE_SUBSCRIPTION';
 
-/** `doc` é o documento gravado; a visão exibe o estado efetivo (#171). */
-function toAdminUser(user: UserRecord, doc: UserSubscription): AdminUser {
+function toAdminUser(user: UserRecord, sub: UserSubscription): AdminUser {
   const isAdmin = user.customClaims?.admin === true;
-  const sub = resolveSubscription(doc);
   return {
     uid: user.uid,
     email: user.email ?? null,
     admin: isAdmin,
-    subscription: {
-      ...toPublicSubscription(sub),
-      provider: sub.provider,
-      stripeStatus: doc.stripe?.status ?? null,
-    },
+    subscription: { ...toPublicSubscription(sub), provider: sub.provider },
     entitlements: listEntitlements(sub, isAdmin),
   };
 }
@@ -59,10 +50,14 @@ async function getSubscriptions(uids: string[]): Promise<UserSubscription[]> {
   const snapshots = await getFirestore().getAll(
     ...uids.map((uid) => subscriptionDoc(uid)),
   );
-  return snapshots.map((snapshot) => ({
-    ...NO_SUBSCRIPTION,
-    ...((snapshot.exists ? snapshot.data() : {}) as Partial<UserSubscription>),
-  }));
+  return snapshots.map((snapshot) =>
+    resolveSubscription({
+      ...NO_SUBSCRIPTION,
+      ...((snapshot.exists
+        ? snapshot.data()
+        : {}) as Partial<StoredSubscription>),
+    }),
+  );
 }
 
 /** Lista usuários do Firebase Auth com o estado de assinatura, filtrando por e-mail. */
@@ -133,8 +128,8 @@ export const grantSubscription = asyncHandler(
       throw HttpError.notFound('Usuário não encontrado');
     }
 
-    // Leitura e gravação na mesma transação: o webhook pode gravar o estado
-    // da Stripe entre as duas e não pode ser sobrescrito por um estado antigo.
+    // Leitura e gravação na mesma transação: a notificação de uma loja pode
+    // gravar a assinatura entre as duas.
     const ref = subscriptionDoc(user.uid);
     const result = await getFirestore().runTransaction(async (tx) => {
       const snapshot = await tx.get(ref);
@@ -142,11 +137,8 @@ export const grantSubscription = asyncHandler(
         ...NO_SUBSCRIPTION,
         ...((snapshot.exists
           ? snapshot.data()
-          : {}) as Partial<UserSubscription>),
+          : {}) as Partial<StoredSubscription>),
       });
-      if (current.provider === 'stripe' && isEntitled(current, 'ai')) {
-        return null;
-      }
 
       const patch: Partial<UserSubscription> = {
         status: 'active',
@@ -157,47 +149,33 @@ export const grantSubscription = asyncHandler(
         cancelAtPeriodEnd: false,
         updatedAt: new Date().toISOString(),
       };
-      // Docs anteriores à #171 guardam a Stripe só no estado principal: preserva
-      // esse estado antes que a concessão manual o sobrescreva.
-      if (current.provider === 'stripe' && !current.stripe) {
-        patch.stripe = toStripeState(current);
-      }
       tx.set(ref, patch, { merge: true });
       return { ...current, ...patch };
     });
-
-    if (!result) {
-      throw HttpError.conflict('Usuário já tem assinatura ativa na Stripe', {
-        code: STRIPE_SUBSCRIPTION_CODE,
-      });
-    }
 
     res.json(toAdminUser(user, result));
   },
 );
 
-/** Revoga uma concessão manual. Assinaturas Stripe se cancelam pelo portal. */
+/** Revoga uma concessão manual. Assinatura de loja se cancela na loja. */
 export const revokeSubscription = asyncHandler(
   'revokeSubscription',
   async (req: Request, res: Response) => {
     const uid = routeParam(req, 'uid');
     const ref = subscriptionDoc(uid);
-    // Leitura e gravação na mesma transação: o webhook pode ativar a Stripe
-    // entre as duas e a revogação não pode cancelar essa assinatura.
+    // Leitura e gravação na mesma transação: a notificação de uma loja pode
+    // gravar a assinatura entre as duas, e a revogação não pode cancelá-la.
     const result = await getFirestore().runTransaction(async (tx) => {
       const snapshot = await tx.get(ref);
       if (!snapshot.exists) {
         return { status: 404, error: 'Assinatura não encontrada' } as const;
       }
 
-      const doc: UserSubscription = {
+      const doc: StoredSubscription = {
         ...NO_SUBSCRIPTION,
-        ...(snapshot.data() as Partial<UserSubscription>),
+        ...(snapshot.data() as Partial<StoredSubscription>),
       };
-      const current = repairAbandonedCheckout(doc);
-      if (current.provider === 'stripe') {
-        return { status: 409 } as const;
-      }
+      const current = resolveSubscription(doc);
       if (current.provider !== 'manual') {
         return {
           status: 404,
@@ -215,12 +193,6 @@ export const revokeSubscription = asyncHandler(
       return { status: 200, subscription: { ...current, ...patch } } as const;
     });
 
-    if (result.status === 409) {
-      throw HttpError.conflict(
-        'Só assinatura manual pode ser revogada pelo admin',
-        { code: STRIPE_SUBSCRIPTION_CODE },
-      );
-    }
     if (result.status === 404) {
       throw HttpError.notFound(result.error);
     }

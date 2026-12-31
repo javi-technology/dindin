@@ -34,8 +34,8 @@ function codeOf(error: unknown): string | undefined {
  * Por padrão só 4xx expõem: são falhas de negócio escritas para o usuário. Um
  * 5xx só expõe quando a aplicação marca `expose: true`, como o 502 da
  * ai-suggestion, cujo texto é de interface. Sem essa marca, um erro de
- * biblioteca que traga `statusCode` — os do SDK da Stripe trazem — teria o
- * texto interno repassado ao cliente.
+ * biblioteca que traga `statusCode` teria o texto interno repassado ao
+ * cliente.
  */
 function exposeOf(error: unknown, statusCode: number): boolean {
   const expose =

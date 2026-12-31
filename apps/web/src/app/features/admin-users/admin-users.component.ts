@@ -34,24 +34,12 @@ const STATUS_LABELS: Record<SubscriptionStatus, string> = {
   canceled: 'Cancelada',
 };
 
-/** Assinatura Stripe guardada por baixo de uma concessão manual (#171). */
-const STRIPE_UNDER_MANUAL_LABELS: Partial<Record<SubscriptionStatus, string>> =
-  {
-    active: 'Stripe ativa',
-    trialing: 'Stripe em teste',
-    past_due: 'Stripe pendente',
-  };
-
-const STRIPE_REVOKE_MESSAGE =
-  'Assinaturas da Stripe só podem ser canceladas pelo próprio usuário no portal de pagamento.';
-
 /** Espelha `ADMIN_USERS_LIMIT` da API: acima disso a busca vem truncada. */
 export const ADMIN_USERS_LIMIT = 100;
 
 const GRANT_ERROR_MESSAGES: Record<number, string> = {
   400: 'Não foi possível conceder o acesso. Verifique a validade informada.',
   404: 'Não foi possível conceder o acesso. Usuário não encontrado.',
-  409: 'Não foi possível conceder o acesso. Este usuário já tem uma assinatura ativa na Stripe.',
 };
 
 @Component({
@@ -124,14 +112,7 @@ export class AdminUsersComponent implements OnInit {
   }
 
   providerLabel(subscription: AdminSubscriptionView): string {
-    if (subscription.provider === 'manual') {
-      const stripe =
-        subscription.stripeStatus &&
-        STRIPE_UNDER_MANUAL_LABELS[subscription.stripeStatus];
-      return stripe ? `Manual (${stripe})` : 'Manual';
-    }
-    if (subscription.provider === 'stripe') return 'Stripe';
-    return '—';
+    return subscription.provider === 'manual' ? 'Manual' : '—';
   }
 
   isActive(subscription: AdminSubscriptionView): boolean {
@@ -147,18 +128,6 @@ export class AdminUsersComponent implements OnInit {
       user.subscription.provider === 'manual' &&
       user.subscription.status === 'active' &&
       !this.isExpiredManual(user.subscription)
-    );
-  }
-
-  /** A API recusa concessão manual sobre assinatura Stripe vigente (409). */
-  canGrant(user: AdminUser): boolean {
-    const { provider, status, currentPeriodEnd } = user.subscription;
-    if (provider !== 'stripe') return true;
-    if (status === 'active' || status === 'trialing') return false;
-    return !(
-      status === 'past_due' &&
-      currentPeriodEnd !== null &&
-      new Date(currentPeriodEnd).getTime() > Date.now()
     );
   }
 
@@ -234,12 +203,10 @@ export class AdminUsersComponent implements OnInit {
           this.successMessage.set(`Acesso de ${user.email} revogado.`);
           this.search();
         },
-        error: (err: HttpErrorResponse) => {
+        error: () => {
           this.saving.set(false);
           this.revokeError.set(
-            err.status === 409
-              ? STRIPE_REVOKE_MESSAGE
-              : 'Não foi possível revogar o acesso. Tente novamente.',
+            'Não foi possível revogar o acesso. Tente novamente.',
           );
         },
       });

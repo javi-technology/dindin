@@ -5,7 +5,6 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import type {
   AssetSimulationResponse,
   SimulationMode,
@@ -33,12 +32,7 @@ export interface AssetSimulationRequestEvent {
   selector: 'app-asset-simulation',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    RouterLink,
-    LucideCalculator,
-    LucideSparkles,
-    SimulationResultComponent,
-  ],
+  imports: [LucideCalculator, LucideSparkles, SimulationResultComponent],
   templateUrl: './asset-simulation.component.html',
 })
 export class AssetSimulationComponent {

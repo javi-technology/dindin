@@ -8,8 +8,13 @@ import {
   storeSubscriptionDocument,
   subscriptionDocument,
 } from '../../firestore/paths';
-import { NO_SUBSCRIPTION, toPublicSubscription } from '../entitlement.service';
-import { isInForce } from '../checkout-session.service';
+import {
+  isInForce,
+  NO_SUBSCRIPTION,
+  resolveSubscription,
+  StoredSubscription,
+  toPublicSubscription,
+} from '../entitlement.service';
 import { logInfo, logWarn } from '../../shared/logger';
 import { StoreBillingError } from './store-errors';
 import {
@@ -33,14 +38,22 @@ const PRODUCTS: Record<string, SubscriptionInterval> = {
 
 /**
  * O evento da loja chega em milissegundos, mas `providerEventCreated` é
- * comparado pelo webhook da Stripe em segundos: gravar milissegundos faria
- * todo evento da Stripe parecer antigo.
+ * gravado em segundos, a unidade dos documentos que já existem.
  */
 function eventSeconds(info: StoreSubscriptionInfo): number {
   return Math.floor(info.eventTime / 1000);
 }
 
 const IN_FORCE_STATUS = ['active', 'trialing', 'past_due'];
+
+/** Documento gravado lido como assinatura do contrato (issue #616). */
+function storedSubscription(data: unknown): UserSubscription | undefined {
+  if (!data) return undefined;
+  return resolveSubscription({
+    ...NO_SUBSCRIPTION,
+    ...(data as Partial<StoredSubscription>),
+  });
+}
 
 function toSubscription(
   platform: StorePlatform,
@@ -112,7 +125,7 @@ export async function registerStorePurchase(input: {
       );
     }
 
-    const current = subSnap.data() as UserSubscription | undefined;
+    const current = storedSubscription(subSnap.data());
     if (current && current.provider !== platform && isInForce(current)) {
       throw new StoreBillingError(
         'Assinatura já ativa',
@@ -137,7 +150,7 @@ export async function registerStorePurchase(input: {
 
     tx.set(linkRef, { uid, platform, updatedAt: subscription.updatedAt });
     if (supersedes) {
-      kept = { ...NO_SUBSCRIPTION, ...current };
+      kept = current;
       return;
     }
     tx.set(subRef, subscription, { merge: true });
@@ -177,8 +190,7 @@ export async function applyStoreNotification(input: {
     }
 
     const subRef = subscriptionDocument(uid);
-    const current = (await tx.get(subRef)).data() as
-      UserSubscription | undefined;
+    const current = storedSubscription((await tx.get(subRef)).data());
 
     if (current && current.provider !== platform && isInForce(current)) {
       logWarn('billing.store.otherProviderKept', { uid, platform });

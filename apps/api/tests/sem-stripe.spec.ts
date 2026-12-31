@@ -39,6 +39,8 @@ describe('Stripe removida da API (#616)', () => {
     const privacidade = join('features', 'privacy', 'privacy.component.html');
     const web = join(raiz, 'apps', 'web', 'src');
     const ofensores = [...arquivos(web, '.ts'), ...arquivos(web, '.html')]
+      // Os testes do web registram a remoção, e por isso citam a Stripe.
+      .filter((arquivo) => !arquivo.endsWith('.spec.ts'))
       .filter((arquivo) => !arquivo.endsWith(privacidade))
       .filter((arquivo) => {
         const conteudo = readFileSync(arquivo, 'utf-8');

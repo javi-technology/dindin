@@ -59,7 +59,7 @@ describe('AppComponent', () => {
     fixture = TestBed.createComponent(AppComponent);
   });
 
-  it('deve exibir navegação entre dashboard, carteira, geladeira, proventos, carteira recomendada, simulação e assinatura quando autenticado', () => {
+  it('deve exibir navegação entre dashboard, carteira, geladeira, proventos, carteira recomendada e simulação quando autenticado', () => {
     billingServiceMock.loaded.set(true);
     authServiceMock.user.set({ email: 'user@dindin.app' });
 
@@ -76,7 +76,6 @@ describe('AppComponent', () => {
       'Proventos',
       'Carteira recomendada',
       'Simulação',
-      'Assinatura',
     ]);
   });
 

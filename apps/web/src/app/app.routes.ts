@@ -1,12 +1,11 @@
 import { Routes } from '@angular/router';
 import { adminGuard } from './core/guards/admin.guard';
 import { authGuard } from './core/guards/auth.guard';
-import { billingGuard } from './core/guards/billing.guard';
 import { loginGuard } from './core/guards/login.guard';
 
 // Toda rota carrega o componente sob demanda (issue #258): com `component:` e
 // import estático, abrir só a carteira ainda baixava geladeira, proventos,
-// carteira recomendada e assinatura junto. Os guards seguem importados aqui
+// e carteira recomendada junto. Os guards seguem importados aqui
 // porque precisam ser avaliados antes de decidir se vale buscar a tela.
 export const routes: Routes = [
   {
@@ -69,14 +68,6 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/simulation/simulation.component').then(
         (m) => m.SimulationComponent,
-      ),
-  },
-  {
-    path: 'assinatura',
-    canActivate: [authGuard, billingGuard],
-    loadComponent: () =>
-      import('./features/billing/billing.component').then(
-        (m) => m.BillingComponent,
       ),
   },
   {

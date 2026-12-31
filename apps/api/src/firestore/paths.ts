@@ -125,8 +125,3 @@ export function dividendSnapshotsCollection(ticker: string) {
 export function recommendedWalletsCollection() {
   return getFirestore().collection('recommendedWallets');
 }
-
-/** Eventos de billing já processados — idempotência dos webhooks. */
-export function billingEventsCollection() {
-  return getFirestore().collection('billingEvents');
-}

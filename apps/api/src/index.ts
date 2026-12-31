@@ -112,11 +112,6 @@ import {
   revokeSubscription,
 } from './admin/subscription/admin-subscription.controller';
 import {
-  createCheckoutSession,
-  createPortalSession,
-  handleWebhook,
-} from './billing/billing.controller';
-import {
   handleStoreNotification,
   registerStorePurchaseHandler,
 } from './billing/store/store-billing.controller';
@@ -141,9 +136,8 @@ app.set('trust proxy', true);
  * authMiddleware —, que são justamente as procuradas ao investigar "sumiu a
  * posição" ou "não consigo entrar".
  *
- * Fica acima de tudo, inclusive do webhook da Stripe: registrado depois, o
- * webhook casava primeiro e suas respostas ficavam fora do log — e é nele que
- * assinatura inválida e evento antigo são descartados.
+ * Fica acima de tudo, inclusive das notificações das lojas: registrado
+ * depois, a rota que casasse primeiro ficaria fora do log.
  */
 app.use((req: Request, res: Response, next: NextFunction) => {
   const start = Date.now();
@@ -163,14 +157,6 @@ app.use((req: Request, res: Response, next: NextFunction) => {
 
   next();
 });
-
-// Webhook da Stripe precisa do body cru (Buffer) para validar a assinatura
-// e não passa pelo authMiddleware — registrar antes do express.json.
-app.post(
-  '/api/billing/webhook',
-  express.raw({ type: 'application/json' }),
-  handleWebhook,
-);
 
 // Notificações de servidor das lojas (#405): sem authMiddleware, porque quem
 // autentica é o verificador de cada loja (JWS da Apple, Pub/Sub do Google).
@@ -260,8 +246,6 @@ app.post('/api/me/setup', setupDefaults);
 app.post('/api/me/notification-tokens', postNotificationToken);
 app.delete('/api/me/notification-tokens/:token', deleteNotificationToken);
 
-app.post('/api/billing/checkout-session', createCheckoutSession);
-app.post('/api/billing/portal-session', createPortalSession);
 app.post('/api/billing/store/purchase', registerStorePurchaseHandler);
 
 app.get('/api/assets', listAssets);
@@ -439,15 +423,9 @@ app.use(unhandledErrorHandler);
 
 // Os segredos são configurados com:
 //   firebase functions:secrets:set OPENROUTER_API_KEY
-//   firebase functions:secrets:set STRIPE_SECRET_KEY
-//   firebase functions:secrets:set STRIPE_WEBHOOK_SECRET
 export const api = onRequest(
   {
-    secrets: [
-      'OPENROUTER_API_KEY',
-      'STRIPE_SECRET_KEY',
-      'STRIPE_WEBHOOK_SECRET',
-    ],
+    secrets: ['OPENROUTER_API_KEY'],
     timeoutSeconds: 180,
     // Sem `memory` declarado a function ficava nos 256 MiB padrão do
     // Functions v2 e estourava por pouco em produção — 17 ocorrências entre
@@ -455,7 +433,7 @@ export const api = onRequest(
     // mata a instância: a requisição em voo morre com ela, e numa rota de
     // escrita o usuário vê a operação falhar sem saber se o dado foi gravado.
     // O valor acompanha o das functions que processam o PDF do BB. A `api`
-    // carrega Express, firebase-admin, Stripe e o cliente de IA no mesmo
+    // carrega Express, firebase-admin e o cliente de IA no mesmo
     // processo, então o patamar alto é esperado; se o estouro voltar em
     // 512 MiB, aí é retenção de memória e não dimensionamento.
     memory: '512MiB',

@@ -6,7 +6,6 @@ import {
   signal,
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { RouterLink } from '@angular/router';
 import {
   AiSuggestion,
   AiSuggestionAppliedItem,
@@ -41,7 +40,7 @@ export interface ApplyRequest {
   selector: 'app-ai-suggestion-panel',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, RouterLink, LucideSparkles, LucideWallet],
+  imports: [DatePipe, LucideSparkles, LucideWallet],
   templateUrl: './ai-suggestion-panel.component.html',
 })
 export class AiSuggestionPanelComponent {
