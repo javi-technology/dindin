@@ -328,11 +328,10 @@ describe('SimulationComponent', () => {
       expect(
         blocked.querySelector('[data-testid="simulation-paywall"]'),
       ).not.toBeNull();
+      // Sem página de assinatura (issue #616), o aviso não tem link.
       expect(
-        blocked
-          .querySelector('[data-testid="simulation-paywall-cta"]')
-          ?.getAttribute('href'),
-      ).toBe('/assinatura');
+        blocked.querySelector('[data-testid="simulation-paywall-cta"]'),
+      ).toBeNull();
       expect(
         blocked.querySelector('[data-testid="simulate-button"]'),
       ).toBeNull();

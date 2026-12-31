@@ -237,12 +237,14 @@ describe('AppComponent', () => {
       expect(billingLink()).toBeNull();
     });
 
-    it('deve exibir o link com a cobrança ligada', () => {
+    // Sem a Stripe (issue #616), não há página de assinatura para linkar.
+    it('não deve exibir o link nem com a cobrança ligada', () => {
       billingServiceMock.billingEnabled.set(true);
+      billingServiceMock.isSubscriber.set(true);
 
       fixture.detectChanges();
 
-      expect(billingLink()).toBeTruthy();
+      expect(billingLink()).toBeNull();
     });
   });
 

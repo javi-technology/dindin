@@ -269,7 +269,8 @@ describe('PaymentScheduleComponent', () => {
         element('[data-testid="schedule-paywall"]')?.textContent ?? '';
 
       expect(paywall).toContain('Mais 2 datas de pagamento bloqueadas.');
-      expect(element('[data-testid="schedule-paywall-cta"]')).not.toBeNull();
+      // Sem página de assinatura (issue #616), o aviso não tem link.
+      expect(element('[data-testid="schedule-paywall-cta"]')).toBeNull();
     });
 
     it('deve contar os ativos sem data ocultos', () => {

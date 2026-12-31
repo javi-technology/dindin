@@ -103,6 +103,16 @@ describe('AiSuggestionPanelComponent', () => {
       expect(element('[data-testid="contribution-input"]')).toBeNull();
     });
 
+    // O teste grátis e a página de assinatura eram da Stripe (issue #616).
+    it('não deve oferecer teste grátis nem link de assinatura no paywall', () => {
+      setup({ hasAiAccess: false, showPaywall: true });
+
+      expect(element('[data-testid="paywall-cta"]')).toBeNull();
+      expect(element('[data-testid="ai-paywall"]')?.textContent).not.toContain(
+        'grátis',
+      );
+    });
+
     it('deve exibir o aporte e o botão com acesso à IA', () => {
       setup();
 

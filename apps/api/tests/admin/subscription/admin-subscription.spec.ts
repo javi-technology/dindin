@@ -10,7 +10,8 @@ jest.mock('firebase-functions/logger', () => ({
 
 import * as functionsLogger from 'firebase-functions/logger';
 
-import { StripeSubscriptionState, UserSubscription } from 'dindin-shared-types';
+import { UserSubscription } from 'dindin-shared-types';
+import type { StoredSubscription } from '../../../src/billing/entitlement.service';
 
 const verifyIdTokenMock = jest.fn();
 const listUsersMock = jest.fn();
@@ -23,7 +24,7 @@ const txUpdateMock = jest.fn();
 const runTransactionMock = jest.fn();
 
 /** Documentos `users/{uid}/billing/subscription` em memória. */
-let subscriptions: Map<string, Partial<UserSubscription>>;
+let subscriptions: Map<string, Partial<StoredSubscription>>;
 
 function subscriptionRef(uid: string) {
   return {
@@ -77,7 +78,8 @@ import { app } from '../../../src/index';
 const FUTURE = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
 const PAST = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 
-const STRIPE_ACTIVE: StripeSubscriptionState = {
+/** Estado da Stripe guardado antes da #616; a API o ignora desde então. */
+const STRIPE_ACTIVE = {
   status: 'active',
   interval: 'month',
   providerSubscriptionId: 'sub_1',
@@ -87,7 +89,7 @@ const STRIPE_ACTIVE: StripeSubscriptionState = {
 };
 
 /** Doc gravado antes da #173: checkout aberto sobre concessão manual expirada. */
-const ABANDONED_CHECKOUT: Partial<UserSubscription> = {
+const ABANDONED_CHECKOUT: Partial<StoredSubscription> = {
   status: 'active',
   plan: 'basic',
   interval: null,
@@ -194,7 +196,6 @@ describe('admin – assinaturas de usuários', () => {
             plan: null,
             interval: null,
             provider: null,
-            stripeStatus: null,
             currentPeriodEnd: null,
             cancelAtPeriodEnd: false,
           },
@@ -209,7 +210,6 @@ describe('admin – assinaturas de usuários', () => {
             plan: 'basic',
             interval: null,
             provider: 'manual',
-            stripeStatus: null,
             currentPeriodEnd: FUTURE,
             cancelAtPeriodEnd: false,
           },
@@ -238,7 +238,7 @@ describe('admin – assinaturas de usuários', () => {
       expect(response.body[0].entitlements).toEqual([]);
     });
 
-    it('deve indicar Stripe guardada sob concessão manual vigente', async () => {
+    it('não deve expor a Stripe guardada sob concessão manual vigente (#616)', async () => {
       listUsersMock.mockResolvedValue({
         users: [authUser('u-1', 'u1@dindin.app')],
       });
@@ -256,12 +256,13 @@ describe('admin – assinaturas de usuários', () => {
         .set('Authorization', 'Bearer token');
 
       expect(response.body[0].subscription).toEqual(
-        expect.objectContaining({ provider: 'manual', stripeStatus: 'active' }),
+        expect.objectContaining({ provider: 'manual' }),
       );
+      expect(response.body[0].subscription).not.toHaveProperty('stripeStatus');
       expect(JSON.stringify(response.body)).not.toContain('sub_1');
     });
 
-    it('deve exibir a Stripe guardada quando a concessão manual expirou', async () => {
+    it('não deve reativar a Stripe guardada quando a concessão manual expirou (#616)', async () => {
       listUsersMock.mockResolvedValue({
         users: [authUser('u-1', 'u1@dindin.app')],
       });
@@ -281,12 +282,36 @@ describe('admin – assinaturas de usuários', () => {
       expect(response.body[0].subscription).toEqual(
         expect.objectContaining({
           status: 'active',
-          provider: 'stripe',
-          interval: 'month',
-          currentPeriodEnd: FUTURE,
+          provider: 'manual',
+          currentPeriodEnd: PAST,
         }),
       );
-      expect(response.body[0].entitlements).toEqual(['ai', 'projections']);
+      expect(response.body[0].entitlements).toEqual([]);
+    });
+
+    it('deve listar a assinatura Stripe gravada como cancelada, sem provedor (#616)', async () => {
+      listUsersMock.mockResolvedValue({
+        users: [authUser('u-1', 'u1@dindin.app')],
+      });
+      subscriptions.set('u-1', {
+        status: 'active',
+        plan: 'basic',
+        interval: 'month',
+        provider: 'stripe',
+        providerCustomerId: 'cus_1',
+        providerSubscriptionId: 'sub_1',
+        currentPeriodEnd: FUTURE,
+      });
+
+      const response = await request(app)
+        .get('/api/admin/users')
+        .set('Authorization', 'Bearer token');
+
+      expect(response.status).toBe(200);
+      expect(response.body[0].subscription).toEqual(
+        expect.objectContaining({ status: 'canceled', provider: null }),
+      );
+      expect(response.body[0].entitlements).toEqual([]);
     });
 
     it('deve exibir checkout abandonado sobre concessão expirada como manual sem entitlement', async () => {
@@ -416,7 +441,6 @@ describe('admin – assinaturas de usuários', () => {
           plan: 'basic',
           interval: null,
           provider: 'manual',
-          stripeStatus: null,
           currentPeriodEnd: FUTURE,
           cancelAtPeriodEnd: false,
         },
@@ -466,7 +490,7 @@ describe('admin – assinaturas de usuários', () => {
     });
 
     it.each(['active', 'trialing'])(
-      'deve responder 409 para assinatura Stripe %s',
+      'deve conceder acesso sobre assinatura Stripe %s gravada (#616)',
       async (status) => {
         subscriptions.set('user-2', {
           status: status as UserSubscription['status'],
@@ -478,12 +502,13 @@ describe('admin – assinaturas de usuários', () => {
 
         const response = await grant({ plan: 'basic', currentPeriodEnd: null });
 
-        expect(response.status).toBe(409);
-        expect(response.body).toEqual({
-          error: expect.any(String),
-          code: 'STRIPE_SUBSCRIPTION',
-        });
-        expect(txSetMock).not.toHaveBeenCalled();
+        expect(response.status).toBe(200);
+        expect(txSetMock).toHaveBeenCalledWith(
+          'user-2',
+          expect.objectContaining({ provider: 'manual', status: 'active' }),
+          { merge: true },
+        );
+        expect(txSetMock.mock.calls[0][1]).not.toHaveProperty('stripe');
       },
     );
 
@@ -516,7 +541,7 @@ describe('admin – assinaturas de usuários', () => {
       expect(txSetMock.mock.calls[0][1]).not.toHaveProperty('stripe');
     });
 
-    it('deve responder 409 quando a Stripe guardada sob concessão expirada está ativa', async () => {
+    it('deve conceder acesso com a Stripe guardada sob concessão expirada (#616)', async () => {
       subscriptions.set('user-2', {
         status: 'active',
         plan: 'basic',
@@ -527,12 +552,11 @@ describe('admin – assinaturas de usuários', () => {
 
       const response = await grant({ plan: 'basic', currentPeriodEnd: null });
 
-      expect(response.status).toBe(409);
-      expect(response.body.code).toBe('STRIPE_SUBSCRIPTION');
-      expect(txSetMock).not.toHaveBeenCalled();
+      expect(response.status).toBe(200);
+      expect(txSetMock.mock.calls[0][1]).not.toHaveProperty('stripe');
     });
 
-    it('deve guardar o estado da Stripe de docs antigos ao conceder acesso', async () => {
+    it('não deve guardar o estado da Stripe de docs antigos ao conceder acesso (#616)', async () => {
       subscriptions.set('user-2', {
         status: 'past_due',
         plan: 'basic',
@@ -549,20 +573,11 @@ describe('admin – assinaturas de usuários', () => {
       expect(response.status).toBe(200);
       expect(txSetMock).toHaveBeenCalledWith(
         'user-2',
-        expect.objectContaining({
-          provider: 'manual',
-          stripe: {
-            status: 'past_due',
-            interval: 'month',
-            providerSubscriptionId: 'sub_1',
-            currentPeriodEnd: PAST,
-            cancelAtPeriodEnd: false,
-            updatedAt: expect.any(String),
-          },
-        }),
+        expect.objectContaining({ provider: 'manual' }),
         { merge: true },
       );
-      expect(response.body.subscription.stripeStatus).toBe('past_due');
+      expect(txSetMock.mock.calls[0][1]).not.toHaveProperty('stripe');
+      expect(response.body.subscription).not.toHaveProperty('stripeStatus');
     });
 
     it('não sobrescreve o estado da Stripe já guardado ao conceder acesso', async () => {
@@ -592,38 +607,6 @@ describe('admin – assinaturas de usuários', () => {
       expect(txGetMock).toHaveBeenCalledWith('user-2');
       expect(txSetMock).toHaveBeenCalledTimes(1);
       expect(setMock).not.toHaveBeenCalled();
-    });
-
-    it('não restaura estado da Stripe antigo gravado pelo webhook durante a concessão', async () => {
-      // Leitura fora da transação ainda veria o doc antigo, sem `stripe`.
-      subscriptions.set('user-2', {
-        status: 'past_due',
-        plan: 'basic',
-        interval: 'month',
-        provider: 'stripe',
-        providerSubscriptionId: 'sub_1',
-        currentPeriodEnd: PAST,
-        cancelAtPeriodEnd: false,
-      });
-      // Dentro da transação, o webhook já gravou o cancelamento.
-      txGetMock.mockResolvedValue({
-        exists: true,
-        data: () => ({
-          ...subscriptions.get('user-2'),
-          status: 'canceled',
-          stripe: {
-            ...STRIPE_ACTIVE,
-            status: 'canceled',
-            currentPeriodEnd: PAST,
-          },
-        }),
-      });
-
-      const response = await grant({ plan: 'basic', currentPeriodEnd: FUTURE });
-
-      expect(response.status).toBe(200);
-      expect(txSetMock.mock.calls[0][1]).not.toHaveProperty('stripe');
-      expect(response.body.subscription.stripeStatus).toBe('canceled');
     });
 
     it('deve responder 404 quando o usuário não existe', async () => {
@@ -670,7 +653,7 @@ describe('admin – assinaturas de usuários', () => {
       expect(response.body.entitlements).toEqual([]);
     });
 
-    it('deve devolver a Stripe guardada após revogar a concessão manual', async () => {
+    it('não deve reativar a Stripe guardada ao revogar a concessão manual (#616)', async () => {
       subscriptions.set('user-2', {
         status: 'active',
         plan: 'basic',
@@ -684,9 +667,9 @@ describe('admin – assinaturas de usuários', () => {
 
       expect(response.status).toBe(200);
       expect(response.body.subscription).toEqual(
-        expect.objectContaining({ status: 'active', provider: 'stripe' }),
+        expect.objectContaining({ status: 'canceled', provider: 'manual' }),
       );
-      expect(response.body.entitlements).toEqual(['ai', 'projections']);
+      expect(response.body.entitlements).toEqual([]);
     });
 
     it('deve revogar e restaurar provider manual em checkout abandonado', async () => {
@@ -709,20 +692,20 @@ describe('admin – assinaturas de usuários', () => {
       expect(response.body.entitlements).toEqual([]);
     });
 
-    it('deve responder 409 para assinatura Stripe', async () => {
+    it('deve responder 404 para assinatura Stripe gravada (#616)', async () => {
       subscriptions.set('user-2', {
         status: 'active',
         plan: 'basic',
         interval: 'month',
         provider: 'stripe',
+        providerSubscriptionId: 'sub_1',
       });
 
       const response = await revoke();
 
-      expect(response.status).toBe(409);
+      expect(response.status).toBe(404);
       expect(response.body).toEqual({
-        error: expect.any(String),
-        code: 'STRIPE_SUBSCRIPTION',
+        error: 'Assinatura manual não encontrada',
       });
       expect(txUpdateMock).not.toHaveBeenCalled();
     });
@@ -761,37 +744,6 @@ describe('admin – assinaturas de usuários', () => {
       expect(runTransactionMock).toHaveBeenCalledTimes(1);
       expect(txGetMock).toHaveBeenCalledWith('user-2');
       expect(txUpdateMock).toHaveBeenCalledTimes(1);
-      expect(updateMock).not.toHaveBeenCalled();
-    });
-
-    it('não cancela a Stripe ativada pelo webhook durante a revogação', async () => {
-      // Leitura fora da transação ainda veria a concessão manual expirada.
-      subscriptions.set('user-2', {
-        status: 'active',
-        plan: 'basic',
-        interval: null,
-        provider: 'manual',
-        currentPeriodEnd: PAST,
-      });
-      // Dentro da transação, o webhook já gravou a assinatura Stripe ativa.
-      txGetMock.mockResolvedValue({
-        exists: true,
-        data: () => ({
-          status: 'active',
-          plan: 'basic',
-          interval: 'month',
-          provider: 'stripe',
-          providerSubscriptionId: 'sub_1',
-          currentPeriodEnd: FUTURE,
-          cancelAtPeriodEnd: false,
-        }),
-      });
-
-      const response = await revoke();
-
-      expect(response.status).toBe(409);
-      expect(response.body.code).toBe('STRIPE_SUBSCRIPTION');
-      expect(txUpdateMock).not.toHaveBeenCalled();
       expect(updateMock).not.toHaveBeenCalled();
     });
   });

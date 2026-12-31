@@ -19,7 +19,6 @@ function makeUser(
       plan: null,
       interval: null,
       provider: null,
-      stripeStatus: null,
       currentPeriodEnd: null,
       cancelAtPeriodEnd: false,
       ...subscription,
@@ -45,9 +44,15 @@ describe('AdminUsersComponent', () => {
     },
     { entitlements: ['ai'] },
   );
-  const stripe = makeUser(
+  const store = makeUser(
     'carla',
-    { status: 'active', plan: 'basic', interval: 'month', provider: 'stripe' },
+    {
+      status: 'active',
+      plan: 'basic',
+      interval: 'month',
+      provider: 'apple',
+      currentPeriodEnd: '2099-12-31T12:00:00.000Z',
+    },
     { entitlements: ['ai'] },
   );
 
@@ -67,7 +72,7 @@ describe('AdminUsersComponent', () => {
       'grant',
       'revoke',
     ]);
-    serviceMock.list.and.returnValue(of([noSubscription, manual, stripe]));
+    serviceMock.list.and.returnValue(of([noSubscription, manual, store]));
     serviceMock.grant.and.returnValue(of(manual));
     serviceMock.revoke.and.returnValue(of(manual));
 
@@ -87,7 +92,7 @@ describe('AdminUsersComponent', () => {
   describe('tabela', () => {
     it('deve carregar usuários ao inicializar', () => {
       expect(serviceMock.list).toHaveBeenCalledWith('');
-      expect(component.users()).toEqual([noSubscription, manual, stripe]);
+      expect(component.users()).toEqual([noSubscription, manual, store]);
       expect(queryAll('user-row').length).toBe(3);
     });
 
@@ -103,7 +108,7 @@ describe('AdminUsersComponent', () => {
       expect(rows[1].textContent).toContain('Manual');
       expect(rows[1].textContent).toContain('31/12/2099');
 
-      expect(rows[2].textContent).toContain('Stripe');
+      expect(rows[2].textContent).not.toContain('Stripe');
     });
 
     it('deve indicar concessão manual sem validade', () => {
@@ -139,42 +144,6 @@ describe('AdminUsersComponent', () => {
       expect(queryAll('user-row')[0].textContent).toContain('Expirada');
     });
 
-    it('deve indicar assinatura Stripe guardada sob concessão manual', () => {
-      serviceMock.list.and.returnValue(
-        of([
-          makeUser('ativa', {
-            status: 'active',
-            provider: 'manual',
-            stripeStatus: 'active',
-          }),
-          makeUser('teste', {
-            status: 'active',
-            provider: 'manual',
-            stripeStatus: 'trialing',
-          }),
-          makeUser('pendente', {
-            status: 'active',
-            provider: 'manual',
-            stripeStatus: 'past_due',
-          }),
-          makeUser('cancelada', {
-            status: 'active',
-            provider: 'manual',
-            stripeStatus: 'canceled',
-          }),
-        ]),
-      );
-      component.search();
-      fixture.detectChanges();
-
-      const rows = queryAll('user-row');
-      expect(rows[0].textContent).toContain('Manual (Stripe ativa)');
-      expect(rows[1].textContent).toContain('Manual (Stripe em teste)');
-      expect(rows[2].textContent).toContain('Manual (Stripe pendente)');
-      expect(rows[3].textContent).toContain('Manual');
-      expect(rows[3].textContent).not.toContain('(Stripe');
-    });
-
     it('deve exibir estado vazio', () => {
       serviceMock.list.and.returnValue(of([]));
       component.search();
@@ -203,28 +172,13 @@ describe('AdminUsersComponent', () => {
       expect(rows[2].querySelector('[data-testid="revoke-button"]')).toBeNull();
     });
 
-    it('deve ocultar Conceder acesso para assinatura Stripe vigente', () => {
+    // Sem a Stripe (issue #616), a API concede acesso manual a qualquer um.
+    it('deve exibir Conceder acesso em toda linha', () => {
       const rows = queryAll('user-row');
 
-      expect(
-        rows[0].querySelector('[data-testid="grant-button"]'),
-      ).toBeTruthy();
-      expect(
-        rows[1].querySelector('[data-testid="grant-button"]'),
-      ).toBeTruthy();
-      expect(rows[2].querySelector('[data-testid="grant-button"]')).toBeNull();
-    });
-
-    it('deve permitir Conceder acesso para assinatura Stripe cancelada', () => {
-      serviceMock.list.and.returnValue(
-        of([makeUser('dani', { status: 'canceled', provider: 'stripe' })]),
-      );
-      component.search();
-      fixture.detectChanges();
-
-      expect(
-        queryAll('user-row')[0].querySelector('[data-testid="grant-button"]'),
-      ).toBeTruthy();
+      for (const row of rows) {
+        expect(row.querySelector('[data-testid="grant-button"]')).toBeTruthy();
+      }
     });
 
     it('deve avisar quando a busca atinge o limite de resultados', () => {
@@ -312,7 +266,6 @@ describe('AdminUsersComponent', () => {
     [
       [400, 'Verifique a validade informada.'],
       [404, 'Usuário não encontrado.'],
-      [409, 'Este usuário já tem uma assinatura ativa na Stripe.'],
     ].forEach(([status, message]) => {
       it(`deve exibir mensagem específica para erro ${status}`, () => {
         serviceMock.grant.and.returnValue(throwError(() => ({ status })));
@@ -356,20 +309,18 @@ describe('AdminUsersComponent', () => {
       expect(serviceMock.list).toHaveBeenCalledTimes(2);
     });
 
-    it('deve exibir mensagem clara quando a assinatura é Stripe (409)', () => {
+    it('deve exibir mensagem genérica quando a revogação falha', () => {
       serviceMock.revoke.and.returnValue(
-        throwError(() => ({
-          status: 409,
-          error: { error: 'Only manual', code: 'STRIPE_SUBSCRIPTION' },
-        })),
+        throwError(() => ({ status: 409, error: { error: 'Conflito' } })),
       );
       component.openRevoke(manual);
       component.confirmRevoke();
       fixture.detectChanges();
 
       expect(query('revoke-error')?.textContent).toContain(
-        'Assinaturas da Stripe só podem ser canceladas pelo próprio usuário no portal de pagamento.',
+        'Não foi possível revogar o acesso. Tente novamente.',
       );
+      expect(query('revoke-error')?.textContent).not.toContain('Stripe');
     });
   });
 });
