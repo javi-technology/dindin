@@ -31,7 +31,7 @@ Textos fixos (iguais nas duas plataformas):
 
 - A API limita `/api/*` por IP e responde 429 com
   `{ error: "Muitas requisições", code: "RATE_LIMITED" }` e `Retry-After` em
-  segundos (o portal da Stripe usa o mesmo contrato). O código existe porque a
+  segundos. O código existe porque a
   IA também responde 429, com mensagem de negócio, e esse caso não deve abrir o
   aviso de espera.
 - O limite vale para qualquer rota, então o aviso é **global**: no web, a faixa
